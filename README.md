@@ -17,6 +17,7 @@ platforms.
 | Folder | What's inside | Primary services |
 | --- | --- | --- |
 | [`multimodal-understanding/`](multimodal-understanding/) | Getting-started notebooks, a self-paced workshop, repeatable patterns, and sample apps for Nova understanding models: text, image, video, and document understanding, tool calling, RAG, agents, and prompt optimization | Amazon Bedrock (Nova Lite, Pro, Premier, Nova 2 Lite) |
+| [`Ergo/`](Ergo/) | A getting-started guide for the Ergo 1.0 reasoning model: IAM and API key setup, the Responses, Chat Completions, Converse, and InvokeModel APIs, and setup for the OpenCode, Codex CLI, and Claude Code coding harnesses | Amazon Bedrock (Ergo 1.0) |
 | [`speech-to-speech/`](speech-to-speech/) | Real-time, bidirectional voice conversation samples in Python, Java, Node.js, .NET, and Ruby, plus integration patterns, workshops, and a Nova Sonic 2.5 prompting guide | Amazon Bedrock (Nova Sonic, Nova 2 Sonic, Nova Sonic 2.5) |
 | [`text-to-speech/`](text-to-speech/) | A guided quickstart, focused feature samples (SSML, speech marks, lexicons, async and bidirectional streaming synthesis, voice cloning), and end-to-end speech applications | Amazon Polly, with Transcribe, Translate, Bedrock, and AgentCore in the use cases |
 | [`speech-to-text/`](speech-to-text/) | Amazon Transcribe streaming features for voice agents: semantic turn-taking, runtime hints, and runtime custom vocabulary | Amazon Transcribe |
@@ -32,6 +33,7 @@ platforms.
 | Make my first call to a Nova model | [`multimodal-understanding/getting-started/`](multimodal-understanding/getting-started/) |
 | Learn Nova models end to end in a guided workshop | [`multimodal-understanding/workshop/`](multimodal-understanding/workshop/) |
 | Find a ready-made pattern (RAG, agents, IDP, citations, batch inference, …) | [`multimodal-understanding/repeatable-patterns/`](multimodal-understanding/repeatable-patterns/) |
+| Call Ergo 1.0 or use it with a coding harness | [`Ergo/`](Ergo/) |
 | Build a real-time voice agent | [`speech-to-speech/amazon-nova-2-sonic/`](speech-to-speech/amazon-nova-2-sonic/) |
 | Write prompts for Nova Sonic 2.5 | [`speech-to-speech/amazon-nova-2.5-sonic/`](speech-to-speech/amazon-nova-2.5-sonic/) |
 | Convert text to natural-sounding speech | [`text-to-speech/getting-started/`](text-to-speech/getting-started/) |
@@ -62,6 +64,13 @@ index of its samples.
 - **[Sample apps](multimodal-understanding/sample-apps/)** and the
   **[Nova meta-prompter](multimodal-understanding/nova-meta-prompter/)**, which
   transforms prompts written for other models into Nova-optimized prompts.
+
+### Ergo
+
+The [Ergo getting-started guide](Ergo/) covers the `global.amazon.ergo-1.0` and
+`us.amazon.ergo-1.0` inference profiles, IAM permissions and Bedrock API keys,
+calls through the Responses, Chat Completions, Converse, and InvokeModel APIs,
+and configuring OpenCode, Codex CLI, and Claude Code to use Ergo 1.0.
 
 ### Speech-to-speech (Nova Sonic)
 
