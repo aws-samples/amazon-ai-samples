@@ -252,7 +252,6 @@ need.
    model = "global.amazon.ergo-1.0"
    model_provider = "bedrock-runtime"
    model_reasoning_effort = "medium"
-   web_search = "disabled"            # required: built-in server-side tools such as web search aren't supported
    model_context_window = 1000000
 
    [model_providers.bedrock-runtime]
@@ -261,6 +260,12 @@ need.
    env_key = "AWS_BEARER_TOKEN_BEDROCK"
    wire_api = "responses"
    ```
+
+   Codex uses Amazon Bedrock web search by default. It sends `external_web_access: false`, so searches are served
+   from the Amazon Bedrock web index and cache and stay within AWS. Web search needs the
+   `bedrock-websearch:InvokeSearch` and `bedrock-websearch:InvokeFetch` IAM permissions (included in the
+   `AmazonBedrockFullAccess` and `AmazonBedrockLimitedAccess` managed policies) and works from us-east-1, us-east-2
+   and us-west-2. To turn it off, add `web_search = "disabled"`.
 
    Codex also needs `AWS_REGION` set to the Region in `base_url`. It doesn't read the Region from your AWS CLI
    profile. Add it next to your API key in `~/.zshrc` or `~/.bashrc`:
