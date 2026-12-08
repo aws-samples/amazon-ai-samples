@@ -1,0 +1,47 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "bedrock-runtime": {
+      "name": "Amazon Bedrock",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "env": ["AWS_BEARER_TOKEN_BEDROCK"],
+      "settings": {
+        "baseURL": "https://bedrock-runtime.__REGION__.amazonaws.com/openai/v1"
+      },
+      "models": {
+        "__MODEL__": {
+          "name": "Ergo 1.0",
+          "limit": { "context": 1000000, "output": 32000 },
+          "variants": [
+            { "id": "low", "body": { "reasoning_effort": "low" } },
+            { "id": "medium", "body": { "reasoning_effort": "medium" } },
+            { "id": "high", "body": { "reasoning_effort": "high" } },
+            { "id": "xhigh", "body": { "reasoning_effort": "xhigh" } },
+            { "id": "max", "body": { "reasoning_effort": "max" } }
+          ]
+        }
+      }
+    }
+  },
+  "model": "bedrock-runtime/__MODEL__",
+  "permissions": [
+    { "action": "webfetch", "resource": "*", "effect": "deny" },
+    { "action": "websearch", "resource": "*", "effect": "deny" },
+    { "action": "external_directory", "resource": "*", "effect": "deny" },
+    { "action": "execute", "resource": "*", "effect": "deny" },
+    { "action": "edit", "resource": "*.github/*", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "git commit *", "effect": "deny" },
+    { "action": "shell", "resource": "git remote *", "effect": "deny" },
+    { "action": "shell", "resource": "git config *", "effect": "deny" },
+    { "action": "shell", "resource": "gh *", "effect": "deny" },
+    { "action": "shell", "resource": "curl *", "effect": "deny" },
+    { "action": "shell", "resource": "wget *", "effect": "deny" },
+    { "action": "shell", "resource": "ssh *", "effect": "deny" },
+    { "action": "shell", "resource": "scp *", "effect": "deny" },
+    { "action": "shell", "resource": "nc *", "effect": "deny" },
+    { "action": "shell", "resource": "sudo *", "effect": "deny" },
+    { "action": "shell", "resource": "env *", "effect": "deny" },
+    { "action": "shell", "resource": "printenv *", "effect": "deny" }
+  ]
+}
