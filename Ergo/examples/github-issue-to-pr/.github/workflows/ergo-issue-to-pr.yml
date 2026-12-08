@@ -1,0 +1,286 @@
+# Ergo issue → PR
+# When a maintainer adds the `ergo-fix` label to an issue, Amazon Ergo 1.0 (on Amazon Bedrock) writes a fix and
+# this workflow opens a draft pull request for review. See the README for setup.
+name: Ergo issue to PR
+
+on:
+  issues:
+    types: [labeled]
+    # To also run when a trusted author opens an issue, add `opened` here and see the `if:` on the agent job.
+
+permissions: {}  # each job asks for only what it needs
+
+# Re-adding the label restarts the run. Other label events land in a separate group so they can't cancel it.
+concurrency:
+  group: ergo-issue-${{ github.event.issue.number }}-${{ github.event.action == 'opened' || github.event.label.name == 'ergo-fix' }}
+  cancel-in-progress: true
+
+env:
+  OPENCODE_VERSION: "2.4.5"
+  CODEX_VERSION: "0.174.0"
+  TOKEN_GENERATOR_VERSION: "1.1.0"
+
+jobs:
+  agent:
+    name: Run Ergo on the issue
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'ergo-fix') ||
+      (github.event.action == 'opened' && vars.ERGO_RUN_ON_OPEN == 'true' &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read     # check out the code
+      issues: read       # read the issue
+      id-token: write    # GitHub OIDC → AWS
+    outputs:
+      has_changes: ${{ steps.agent.outputs.has_changes }}
+    env:
+      ERGO_HARNESS: ${{ vars.ERGO_HARNESS || 'opencode' }}
+      ERGO_MODEL: ${{ vars.ERGO_MODEL || 'global.amazon.ergo-1.0' }}
+      ERGO_REGION: ${{ vars.ERGO_REGION || 'us-west-2' }}
+      ERGO_REASONING_EFFORT: ${{ vars.ERGO_REASONING_EFFORT || 'medium' }}
+    steps:
+      - name: Set working paths
+        run: |
+          echo "ERGO_OUT=$RUNNER_TEMP/ergo-out" >> "$GITHUB_ENV"
+          echo "ERGO_ISSUE_DIR=$RUNNER_TEMP/ergo-issue" >> "$GITHUB_ENV"
+
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false   # the agent gets no Git credentials
+
+      # Your project's toolchain, so the agent can run the tests. Change these two steps for your stack.
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install project dependencies
+        run: |
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
+
+      - name: Install the coding harness
+        run: |
+          set -euo pipefail
+          if [ "$ERGO_HARNESS" = codex ]; then
+            npm install -g "@openai/codex@${CODEX_VERSION}"
+            codex --version
+          else
+            asset="opencode-linux-x64.tar.gz"
+            base="https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}"
+            cd "$RUNNER_TEMP"
+            curl -fsSLO "$base/$asset"
+            curl -fsSLO "$base/SHA256SUMS"
+            grep " ${asset}\$" SHA256SUMS | sha256sum -c -
+            mkdir -p opencode-bin && tar -xzf "$asset" -C opencode-bin
+            install -m 0755 "$(find opencode-bin -type f -name opencode | head -n1)" /usr/local/bin/opencode
+            opencode --version
+          fi
+
+      # The AWS credentials are returned as step outputs only, so they never reach the agent's environment.
+      - name: Get AWS credentials with GitHub OIDC
+        id: aws
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.ERGO_ROLE_ARN }}
+          role-session-name: ergo-issue-${{ github.event.issue.number }}
+          role-duration-seconds: 7200
+          aws-region: ${{ env.ERGO_REGION }}
+          output-credentials: true
+          output-env-credentials: false
+
+      - name: Mint a short-term Bedrock API key
+        id: key
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet "aws-bedrock-token-generator==${TOKEN_GENERATOR_VERSION}"
+          key="$(python -c 'import os; from aws_bedrock_token_generator import provide_token; print(provide_token(region=os.environ["ERGO_REGION"]))')"
+          echo "::add-mask::$key"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      # Issue text is untrusted. It goes through env vars into files and is never put directly in a script.
+      - name: Save the issue
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          mkdir -p "$ERGO_ISSUE_DIR"
+          printf '%s' "$ISSUE_NUMBER" > "$ERGO_ISSUE_DIR/number.txt"
+          printf '%s' "$ISSUE_TITLE"  > "$ERGO_ISSUE_DIR/title.txt"
+          printf '%s' "$ISSUE_BODY"   > "$ERGO_ISSUE_DIR/body.txt"
+
+      - name: Run the agent
+        id: agent
+        timeout-minutes: 45
+        env:
+          AWS_BEARER_TOKEN_BEDROCK: ${{ steps.key.outputs.key }}
+        run: bash .github/ergo/run-agent.sh
+
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ergo-result
+          path: ${{ env.ERGO_OUT }}
+          if-no-files-found: ignore
+          retention-days: 14
+
+  open-pr:
+    name: Open a draft pull request
+    needs: agent
+    if: needs.agent.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # push the branch
+      pull-requests: write   # open the PR
+    outputs:
+      pr_url: ${{ steps.pr.outputs.url }}
+      validate: ${{ steps.validate.outcome }}
+      branch: ${{ steps.push.outputs.branch }}
+    steps:
+      # Recommended: a GitHub App token, so CI runs on the new PR. GitHub doesn't start workflows for pushes or
+      # PRs made with GITHUB_TOKEN. Without an App, a maintainer marks the draft "Ready for review" to start CI.
+      - name: Get a GitHub App token
+        id: app
+        if: vars.ERGO_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.ERGO_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ERGO_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
+
+      - name: Download the agent's result
+        uses: actions/download-artifact@v8
+        with:
+          name: ergo-result
+          path: ${{ runner.temp }}/ergo-out
+
+      - name: Validate the patch
+        id: validate
+        env:
+          ERGO_PROTECTED_PATHS: ${{ vars.ERGO_PROTECTED_PATHS }}
+          MAX_FILES: ${{ vars.ERGO_MAX_FILES || '30' }}
+          MAX_LINES: ${{ vars.ERGO_MAX_LINES || '1500' }}
+        run: bash .github/ergo/validate-patch.sh "$RUNNER_TEMP/ergo-out/ergo.patch"
+
+      - name: Commit and push
+        id: push
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          branch="ergo/issue-${ISSUE_NUMBER}"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            branch="${branch}-${GITHUB_RUN_ID}"
+          fi
+          git switch -c "$branch"
+          git apply --index "$RUNNER_TEMP/ergo-out/ergo.patch"
+          git -c user.name="ergo-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Fix #${ISSUE_NUMBER} (generated by Amazon Ergo 1.0)"
+          git push -q origin "$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Open the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          BRANCH: ${{ steps.push.outputs.branch }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ergo-out"
+          body="$RUNNER_TEMP/pr-body.md"
+          {
+            echo "Fixes #${ISSUE_NUMBER}"
+            echo
+            echo "> [!WARNING]"
+            echo "> Generated by Amazon Ergo 1.0 from the text of an issue. Review it like any outside contribution before merging."
+            echo
+            echo "### Agent summary"
+            echo
+            echo '````text'
+            sed -E 's/(`{3,}|~{3,})//g' "$out/summary.md"   # keep the summary inside the code block
+            echo
+            echo '````'
+            echo
+            jq -r '"Harness: `\(.harness)` · Model: `\(.model)` · Reasoning effort: `\(.reasoning_effort)` · Agent time: \(.duration_seconds)s"' "$out/meta.json"
+            echo
+            echo "[Workflow run]($RUN_URL)"
+          } > "$body"
+          title="$(printf 'Ergo: %s' "$ISSUE_TITLE" | head -c 200)"
+          url="$(gh pr create --draft --base "$BASE_BRANCH" --head "$BRANCH" \
+                   --title "$title" --body-file "$body")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  report:
+    name: Report back on the issue
+    needs: [agent, open-pr]
+    if: always() && needs.agent.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      actions: read   # download the artifact
+    steps:
+      - name: Download the agent's result
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: ergo-result
+          path: ${{ runner.temp }}/ergo-out
+
+      - name: Comment on the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          HAS_CHANGES: ${{ needs.agent.outputs.has_changes }}
+          PR_RESULT: ${{ needs.open-pr.result }}
+          PR_URL: ${{ needs.open-pr.outputs.pr_url }}
+          PR_VALIDATE: ${{ needs.open-pr.outputs.validate }}
+          PR_BRANCH: ${{ needs.open-pr.outputs.branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          summary="$RUNNER_TEMP/ergo-out/summary.md"
+          body="$RUNNER_TEMP/comment.md"
+          if [ "$PR_RESULT" = success ] && [ -n "$PR_URL" ]; then
+            echo "Ergo opened a draft pull request for review: $PR_URL" > "$body"
+          elif [ "$AGENT_RESULT" = success ] && [ "$HAS_CHANGES" != true ]; then
+            {
+              echo "Ergo looked at this issue and made no changes. Its notes:"
+              echo
+              echo '````text'
+              if [ -f "$summary" ]; then sed -E 's/(`{3,}|~{3,})//g' "$summary"; else echo "(no summary)"; fi
+              echo
+              echo '````'
+              echo
+              echo "[Workflow run]($RUN_URL)"
+            } > "$body"
+          elif [ "$PR_RESULT" = failure ] && [ "$PR_VALIDATE" = failure ]; then
+            echo "Ergo produced a change, but it didn't pass the workflow's patch checks, so no PR was opened. See the [workflow run]($RUN_URL)." > "$body"
+          elif [ "$PR_RESULT" = failure ] && [ -n "$PR_BRANCH" ]; then
+            echo "Ergo's change passed the checks and was pushed to \`$PR_BRANCH\`, but the pull request couldn't be opened. See the [workflow run]($RUN_URL). A common cause is that GitHub Actions isn't allowed to create pull requests in this repository." > "$body"
+          elif [ "$PR_RESULT" = failure ]; then
+            echo "Ergo produced a change, but the pull request couldn't be opened. See the [workflow run]($RUN_URL)." > "$body"
+          else
+            echo "The Ergo run didn't finish (${AGENT_RESULT}). See the [workflow run]($RUN_URL)." > "$body"
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body-file "$body"

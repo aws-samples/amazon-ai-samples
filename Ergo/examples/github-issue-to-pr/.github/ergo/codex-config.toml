@@ -1,0 +1,17 @@
+# Codex CLI config for the Ergo issue-to-PR workflow (used when ERGO_HARNESS=codex).
+# run-agent.sh replaces __REGION__ and __MODEL__ and writes this file to $CODEX_HOME/config.toml.
+model = "__MODEL__"
+model_provider = "bedrock-runtime"
+model_context_window = 1000000
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+web_search = "disabled"
+
+[sandbox_workspace_write]
+network_access = false
+
+[model_providers.bedrock-runtime]
+name = "Amazon Bedrock"
+base_url = "https://bedrock-runtime.__REGION__.amazonaws.com/openai/v1"
+env_key = "AWS_BEARER_TOKEN_BEDROCK"
+wire_api = "responses"

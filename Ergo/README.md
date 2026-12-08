@@ -5,6 +5,7 @@ Ergo 1.0 is a reasoning model for text, available on the Amazon Bedrock Runtime 
 1. [Prerequisites](#1-prerequisites): AWS account, IAM permissions and an API key
 2. [Getting started with the APIs](#2-getting-started-with-the-apis): Responses, Chat Completions, Converse and InvokeModel
 3. [Setting up coding harnesses](#3-setting-up-coding-harnesses): OpenCode, Codex CLI and Claude Code
+4. [Examples](#4-examples): end-to-end samples built on Ergo 1.0
 
 ## Model IDs and Regions
 
@@ -331,6 +332,14 @@ Codex may print *"Model metadata for `global.amazon.ergo-1.0` not found"*. You c
    `CLAUDE_CODE_USE_BEDROCK` or `ANTHROPIC_MODEL`. Those settings override the launcher, and Claude Code silently uses
    your usual model instead of Ergo 1.0. To skip your user settings for this session, run
    `~/ergo-claude-code/claude-ergo --setting-sources project,local`.
+
+---
+
+## 4. Examples
+
+| Example | What it does |
+|---|---|
+| [Turn GitHub issues into pull requests](examples/github-issue-to-pr/) | A GitHub Actions workflow: when a maintainer labels an issue `ergo-fix`, Ergo 1.0 in OpenCode or Codex CLI fixes the code, runs the tests and opens a draft PR. It signs in with GitHub OIDC and a short-term Bedrock API key, so no AWS keys are stored in GitHub. |
 
 ---
 

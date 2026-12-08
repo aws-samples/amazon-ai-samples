@@ -1,0 +1,7 @@
+.DS_Store
+.env
+*.local.json
+.venv/
+__pycache__/
+*.mp4
+test/issues-created.txt
