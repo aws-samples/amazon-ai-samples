@@ -13,8 +13,11 @@ Call Ergo 1.0 through a cross-Region inference profile:
 
 | Inference profile ID | Requests are served in |
 |---|---|
-| `global.amazon.ergo-1.0` | Any commercial AWS Region |
+| `global.amazon.ergo-1.0` | Any supported Region worldwide |
 | `us.amazon.ergo-1.0` | US Regions only |
+
+Ergo 1.0 isn't available from every Region. Check the [Regional availability table on the model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html#model-card-amazon-ergo-1-0-regional-availability) for the
+Regions you can call it from.
 
 **Endpoint:** `https://bedrock-runtime.<region>.amazonaws.com`, where `<region>` is the Region you call from. The
 examples use `us-west-2`.
