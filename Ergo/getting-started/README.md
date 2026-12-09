@@ -30,32 +30,17 @@ For prices and the full list of features, see the
 
 ### Regions
 
-Ergo isn't available from every AWS Region. You send each request to the Bedrock endpoint of a *source Region* (the
-`REGION` setting in the notebooks), and the inference profile decides where it's served. As of December 2026, the
-model card lists these source Regions, all on the `bedrock-runtime` endpoint:
+Ergo isn't available in every AWS Region, and availability changes over time. Check the
+[Regional availability table on the model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html#model-card-amazon-ergo-1-0-regional-availability) for the Regions you can call Ergo from.
 
-| Inference profile | Source Regions you can call from | Where requests are served |
-| --- | --- | --- |
-| `us.amazon.ergo-1.0` (US Geo) | us-east-1, us-east-2, us-west-1, us-west-2 | us-east-2 |
-| `global.amazon.ergo-1.0` (Global) | The 31 Regions listed below | Any Region worldwide, chosen by Bedrock |
+You send each request to the Bedrock endpoint of a *source Region* (the `REGION` setting in the notebooks), and the
+inference profile decides where it's served:
 
-Source Regions for `global.amazon.ergo-1.0`:
+- `us.amazon.ergo-1.0` (US Geo) is called from US Regions and keeps requests in US Regions.
+- `global.amazon.ergo-1.0` (Global) lets Bedrock serve requests in any supported Region worldwide.
 
-- **United States:** us-east-1, us-east-2, us-west-1, us-west-2
-- **Canada and Mexico:** ca-central-1, ca-west-1, mx-central-1
-- **South America:** sa-east-1
-- **Europe:** eu-central-1, eu-central-2, eu-north-1, eu-south-1, eu-south-2, eu-west-1, eu-west-2, eu-west-3
-- **Asia Pacific:** ap-east-2, ap-northeast-1, ap-northeast-2, ap-northeast-3, ap-south-1, ap-south-2,
-  ap-southeast-1, ap-southeast-2, ap-southeast-3, ap-southeast-4, ap-southeast-5, ap-southeast-6, ap-southeast-7
-- **Middle East and Africa:** il-central-1, af-south-1
-
-Ergo isn't available from ap-east-1 (Hong Kong), me-central-1 (UAE), me-central-2 (Saudi Arabia) or me-south-1
-(Bahrain), and In-Region inference isn't supported in any Region.
-
-The notebooks use `us-west-2`, which works with both profiles. Web search (notebook 03) has a shorter list: us-east-1,
-us-east-2 and us-west-2. Availability changes over time, so check the
-[model card's Regional availability section](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html#model-card-amazon-ergo-1-0-regional-availability)
-for the current list.
+The notebooks use `us-west-2`, which works with both profiles. Web search (notebook 03) also needs `us-east-1`,
+`us-east-2` or `us-west-2`.
 
 ### Prerequisites
 
