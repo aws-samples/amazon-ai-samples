@@ -1,0 +1,82 @@
+[
+  {
+    "doc_id": "D1",
+    "vendor": "Acme Cloud Services",
+    "invoice_number": "AC-7781",
+    "po_number": "PO-10422",
+    "invoice_date": "2026-11-03",
+    "line_items": [
+      {"description": "Managed Kubernetes support, November", "quantity": 1, "unit_price": 3800.00},
+      {"description": "Additional on-call hours", "quantity": 4, "unit_price": 100.00}
+    ],
+    "tax": 0.00,
+    "total": 4200.00,
+    "approved_by": null
+  },
+  {
+    "doc_id": "D2",
+    "vendor": "Brightline Consulting",
+    "invoice_number": "BC-2026-118",
+    "po_number": "PO-10477",
+    "invoice_date": "2026-11-10",
+    "line_items": [
+      {"description": "Data platform assessment, phase 2", "quantity": 1, "unit_price": 12500.00}
+    ],
+    "tax": 0.00,
+    "total": 12500.00,
+    "approved_by": {"name": "Sam Lee", "role": "Engineering Manager"}
+  },
+  {
+    "doc_id": "D3",
+    "vendor": "Contoso Freight",
+    "invoice_number": "CF-5521",
+    "po_number": "PO-10490",
+    "invoice_date": "2026-11-12",
+    "line_items": [
+      {"description": "Pallet shipping, Seattle to Portland", "quantity": 2, "unit_price": 450.00}
+    ],
+    "tax": 0.00,
+    "total": 900.00,
+    "approved_by": null
+  },
+  {
+    "doc_id": "D4",
+    "vendor": "Northwind Office Supply",
+    "invoice_number": "NW-33019",
+    "po_number": "PO-10501",
+    "invoice_date": "2026-11-14",
+    "line_items": [
+      {"description": "Ergonomic office chair", "quantity": 20, "unit_price": 59.00}
+    ],
+    "tax": 94.40,
+    "total": 1247.40,
+    "approved_by": null
+  },
+  {
+    "doc_id": "D5",
+    "vendor": "Acme Cloud Services",
+    "invoice_number": "AC-7781",
+    "po_number": "PO-10422",
+    "invoice_date": "2026-11-03",
+    "line_items": [
+      {"description": "Managed Kubernetes support, November", "quantity": 1, "unit_price": 3800.00},
+      {"description": "Additional on-call hours", "quantity": 4, "unit_price": 100.00}
+    ],
+    "tax": 0.00,
+    "total": 4200.00,
+    "approved_by": null
+  },
+  {
+    "doc_id": "D6",
+    "vendor": "Northwind Office Supply",
+    "invoice_number": "NW-33020",
+    "po_number": null,
+    "invoice_date": "2026-11-18",
+    "line_items": [
+      {"description": "Whiteboard markers, box of 12", "quantity": 10, "unit_price": 12.50}
+    ],
+    "tax": 10.00,
+    "total": 135.00,
+    "approved_by": null
+  }
+]
