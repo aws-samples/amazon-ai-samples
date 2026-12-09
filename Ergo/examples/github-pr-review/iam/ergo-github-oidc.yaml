@@ -1,0 +1,93 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  IAM role that a GitHub Actions workflow in one repository can assume with GitHub OIDC to call Amazon Ergo 1.0 on
+  Amazon Bedrock. The role can only invoke Ergo. No long-term AWS keys are needed in GitHub.
+
+Parameters:
+  SubjectPrefix:
+    Type: String
+    Description: >-
+      The repository's OIDC subject prefix. Get it with
+      `gh api repos/OWNER/REPO/actions/oidc/customization/sub --jq .sub_claim_prefix`.
+      Newer repositories use the immutable form repo:OWNER@OWNER_ID/REPO@REPO_ID; older ones use repo:OWNER/REPO.
+    AllowedPattern: "repo:[A-Za-z0-9-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?"
+    ConstraintDescription: must look like repo:OWNER/REPO or repo:OWNER@ID/REPO@ID
+  CreateOIDCProvider:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      Set to false if this AWS account already has the token.actions.githubusercontent.com identity provider.
+      An account can have only one.
+  RoleName:
+    Type: String
+    Default: ergo-github-pr-review
+  MaxSessionSeconds:
+    Type: Number
+    Default: 7200
+    MinValue: 3600
+    MaxValue: 43200
+    Description: >-
+      Longest role session. The short-term Bedrock API key expires with the session, so keep this longer than the
+      workflow's timeout.
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateOIDCProvider, "true"]
+
+Resources:
+  GitHubOIDCProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  ErgoRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref RoleName
+      Description: !Sub "GitHub Actions pull request workflows (${SubjectPrefix}) can call Amazon Ergo 1.0"
+      MaxSessionDuration: !Ref MaxSessionSeconds
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - MakeProvider
+                - !Ref GitHubOIDCProvider
+                - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # GitHub gives pull_request_target (and pull_request) jobs the subject "<prefix>:pull_request".
+                # Pull requests from forks don't get an OIDC token, so only same-repository workflows can match.
+                token.actions.githubusercontent.com:sub: !Sub "${SubjectPrefix}:pull_request"
+      Policies:
+        - PolicyName: invoke-amazon-ergo
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: InvokeErgo
+                Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:*:*:inference-profile/us.amazon.ergo-1.0"
+                  - !Sub "arn:${AWS::Partition}:bedrock:*:*:inference-profile/global.amazon.ergo-1.0"
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.ergo-1.0"
+                  - !Sub "arn:${AWS::Partition}:bedrock:::foundation-model/amazon.ergo-1.0"
+              # Needed to use a Bedrock API key (the workflow mints a short-term one from this role's session).
+              # The action takes no resource ARN. The key can still only do what InvokeErgo allows.
+              - Sid: UseBedrockApiKey
+                Effect: Allow
+                Action: bedrock:CallWithBearerToken
+                Resource: "*"
+
+Outputs:
+  RoleArn:
+    Description: Set this as the ERGO_ROLE_ARN repository variable
+    Value: !GetAtt ErgoRole.Arn
