@@ -1,7 +1,6 @@
 ## Amazon Ergo 1.0 getting-started notebooks
 
-Welcome to the Amazon Ergo 1.0 getting-started notebooks! Four short notebooks take you from your first API call to a
-working Ergo agent in about an hour. They use coding and work tasks, because that's what Ergo is built for.
+Welcome to the Amazon Ergo 1.0 getting-started notebooks!
 
 ### Ergo 1.0 overview
 
