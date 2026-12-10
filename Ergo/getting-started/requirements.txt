@@ -1,0 +1,17 @@
+# Packages used across the four Ergo 1.0 getting-started notebooks. Requires Python 3.10 or later.
+# Each notebook's first code cell installs only what that notebook needs; use this file to set up one environment
+# for all four:  pip install -r requirements.txt
+
+# 01, 03: OpenAI-compatible Responses and Chat Completions APIs
+openai==3.60.0
+aws-bedrock-token-generator==1.1.0
+
+# 02, 03, 04: Converse API. 03 needs boto3/botocore 1.42.42 or later for structured outputs.
+boto3==1.44.15
+botocore==1.44.15
+
+# 03: validating structured outputs
+jsonschema==4.26.0
+
+# 04: agents
+strands-agents==1.69.0
