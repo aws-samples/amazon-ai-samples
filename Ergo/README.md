@@ -347,6 +347,7 @@ Codex may print *"Model metadata for `global.amazon.ergo-1.0` not found"*. You c
 |---|---|
 | [Getting-started notebooks](getting-started/) | Four Jupyter notebooks, about 15–20 minutes each: first calls with the Responses and Chat Completions APIs, the Converse API with tool use and prompt caching, core skills such as code generation, structured outputs and web search, and agents built with Strands Agents. |
 | [Turn GitHub issues into pull requests](examples/github-issue-to-pr/) | A GitHub Actions workflow: when a maintainer labels an issue `ergo-fix`, Ergo 1.0 in OpenCode or Codex CLI fixes the code, runs the tests and opens a draft PR. It signs in with GitHub OIDC and a short-term Bedrock API key, so no AWS keys are stored in GitHub. |
+| [Review pull requests](examples/github-pr-review/) | A GitHub Actions workflow: when a trusted author opens a pull request, or a maintainer adds the `ergo-review` label, Ergo 1.0 in OpenCode reads the change and posts a review with inline comments. The agent can only read files, so nothing from the pull request is run, and the review never approves or blocks a merge. |
 
 ---
 

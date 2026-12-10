@@ -1,0 +1,238 @@
+# Ergo PR review
+# When a pull request is opened (by a trusted author) or a maintainer adds the `ergo-review` label, Amazon Ergo 1.0
+# (on Amazon Bedrock) reviews the change and this workflow posts the findings as a pull request review.
+# See the README for setup.
+#
+# This workflow uses pull_request_target, so it always runs the workflow, prompt and scripts from the default branch,
+# never from the pull request. The pull request's code is checked out only as data for the agent to read. Nothing
+# from the pull request is installed, built or run. Keep it that way: don't add build or test steps to this workflow.
+name: Ergo PR review
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, labeled, synchronize]
+
+permissions: {}  # each job asks for only what it needs
+
+# A new review request for the same PR cancels the one in progress. Events that don't request a review land in a
+# separate group so they can't cancel it.
+concurrency:
+  group: >-
+    ergo-review-${{ github.event.pull_request.number }}-${{
+      (github.event.action == 'labeled' && github.event.label.name != 'ergo-review') ||
+      (github.event.action == 'synchronize' && vars.ERGO_REVIEW_ON_PUSH != 'true') }}
+  cancel-in-progress: true
+
+env:
+  OPENCODE_VERSION: "2.4.5"
+  TOKEN_GENERATOR_VERSION: "1.1.0"
+
+jobs:
+  review:
+    name: Review the pull request with Ergo
+    # Runs when a maintainer adds the label (any author, including forks), or automatically for non-draft PRs from
+    # owners, members and collaborators. Set ERGO_AUTO_REVIEW=false to review only on the label.
+    if: >-
+      github.event.pull_request.state == 'open' && (
+        (github.event.action == 'labeled' && github.event.label.name == 'ergo-review') ||
+        (github.event.pull_request.draft == false && vars.ERGO_AUTO_REVIEW != 'false' &&
+         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
+         (contains(fromJSON('["opened","reopened","ready_for_review"]'), github.event.action) ||
+          (github.event.action == 'synchronize' && vars.ERGO_REVIEW_ON_PUSH == 'true'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read        # check out the code
+      pull-requests: read   # read the PR and its diff
+      id-token: write       # GitHub OIDC → AWS
+    outputs:
+      has_review: ${{ steps.agent.outputs.has_review }}
+      skip_reason: ${{ steps.pr.outputs.skip_reason }}
+    env:
+      ERGO_MODEL: ${{ vars.ERGO_MODEL || 'global.amazon.ergo-1.0' }}
+      ERGO_REGION: ${{ vars.ERGO_REGION || 'us-west-2' }}
+      ERGO_REASONING_EFFORT: ${{ vars.ERGO_REASONING_EFFORT || 'medium' }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Set working paths
+        run: |
+          echo "ERGO_OUT=$RUNNER_TEMP/ergo-out" >> "$GITHUB_ENV"
+          echo "ERGO_PR_DIR=$RUNNER_TEMP/ergo-pr" >> "$GITHUB_ENV"
+
+      # Trusted: the review scripts and prompt, from the default branch.
+      - name: Check out the review scripts
+        uses: actions/checkout@v7
+        with:
+          path: trusted
+          sparse-checkout: .github/ergo
+          persist-credentials: false
+
+      # Untrusted: the pull request's code, as data for the agent to read. It's never executed.
+      - name: Check out the pull request
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false   # the agent gets no Git credentials
+
+      # PR title, body and diff are untrusted. They go through env vars and the API into files, never into a script.
+      - name: Save the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          MAX_DIFF_LINES: ${{ vars.ERGO_MAX_DIFF_LINES || '4000' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$ERGO_PR_DIR"
+          printf '%s' "$PR_NUMBER" > "$ERGO_PR_DIR/number.txt"
+          printf '%s' "$PR_TITLE"  > "$ERGO_PR_DIR/title.txt"
+          printf '%s' "$PR_BODY"   > "$ERGO_PR_DIR/body.txt"
+          printf '%s' "$PR_AUTHOR" > "$ERGO_PR_DIR/author.txt"
+          printf '%s' "$BASE_REF"  > "$ERGO_PR_DIR/base.txt"
+          printf '%s' "$HEAD_SHA"  > "$ERGO_PR_DIR/head_sha.txt"
+          if ! gh pr diff "$PR_NUMBER" > "$ERGO_PR_DIR/pr.diff" 2> "$RUNNER_TEMP/diff.err"; then
+            cat "$RUNNER_TEMP/diff.err"
+            echo "skip_reason=GitHub couldn't produce a diff for this pull request (it may be too large)." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          lines=$(wc -l < "$ERGO_PR_DIR/pr.diff")
+          echo "Diff: $lines lines"
+          if (( lines == 0 )); then
+            echo "skip_reason=The pull request has no changes to review." >> "$GITHUB_OUTPUT"
+          elif (( lines > MAX_DIFF_LINES )); then
+            echo "skip_reason=The diff has $lines lines, over the review limit of $MAX_DIFF_LINES (ERGO_MAX_DIFF_LINES)." >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install OpenCode
+        if: steps.pr.outputs.skip_reason == ''
+        run: |
+          set -euo pipefail
+          asset="opencode-linux-x64.tar.gz"
+          base="https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$asset"
+          curl -fsSLO "$base/SHA256SUMS"
+          grep " ${asset}\$" SHA256SUMS | sha256sum -c -
+          mkdir -p opencode-bin && tar -xzf "$asset" -C opencode-bin
+          install -m 0755 "$(find opencode-bin -type f -name opencode | head -n1)" /usr/local/bin/opencode
+          opencode --version
+
+      - name: Set up Python
+        if: steps.pr.outputs.skip_reason == ''
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The AWS credentials are returned as step outputs only, so they never reach the agent's environment.
+      - name: Get AWS credentials with GitHub OIDC
+        id: aws
+        if: steps.pr.outputs.skip_reason == ''
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.ERGO_ROLE_ARN }}
+          role-session-name: ergo-review-${{ github.event.pull_request.number }}
+          role-duration-seconds: 3600
+          aws-region: ${{ env.ERGO_REGION }}
+          output-credentials: true
+          output-env-credentials: false
+
+      - name: Mint a short-term Bedrock API key
+        id: key
+        if: steps.pr.outputs.skip_reason == ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet "aws-bedrock-token-generator==${TOKEN_GENERATOR_VERSION}"
+          key="$(python -c 'import os; from aws_bedrock_token_generator import provide_token; print(provide_token(region=os.environ["ERGO_REGION"]))')"
+          echo "::add-mask::$key"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Run the review
+        id: agent
+        if: steps.pr.outputs.skip_reason == ''
+        timeout-minutes: 30
+        working-directory: pr
+        env:
+          AWS_BEARER_TOKEN_BEDROCK: ${{ steps.key.outputs.key }}
+        run: bash "$GITHUB_WORKSPACE/trusted/.github/ergo/run-review.sh"
+
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ergo-review
+          path: ${{ env.ERGO_OUT }}
+          if-no-files-found: ignore
+          retention-days: 14
+
+  post:
+    name: Post the review
+    needs: review
+    if: always() && needs.review.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read         # check out the review scripts
+      pull-requests: write   # post the review or a comment
+      actions: read          # download the artifact
+    steps:
+      - name: Check out the review scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/ergo
+          persist-credentials: false
+
+      - name: Download the review
+        id: download
+        if: needs.review.outputs.has_review == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: ergo-review
+          path: ${{ runner.temp }}/ergo-out
+
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HAS_REVIEW: ${{ needs.review.outputs.has_review }}
+          SKIP_REASON: ${{ needs.review.outputs.skip_reason }}
+          REVIEW_RESULT: ${{ needs.review.result }}
+          MAX_COMMENTS: ${{ vars.ERGO_MAX_COMMENTS || '15' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ergo-out"
+          note="$RUNNER_TEMP/note.md"
+          if [ -n "$SKIP_REASON" ]; then
+            printf 'Ergo didn'\''t review this pull request. %s\n\n[Workflow run](%s)\n' "$SKIP_REASON" "$RUN_URL" > "$note"
+            gh pr comment "$PR_NUMBER" --body-file "$note"
+            exit 0
+          fi
+          if [ "$HAS_REVIEW" != true ]; then
+            printf 'The Ergo review didn'\''t finish (%s). See the [workflow run](%s).\n' "$REVIEW_RESULT" "$RUN_URL" > "$note"
+            gh pr comment "$PR_NUMBER" --body-file "$note"
+            exit 1
+          fi
+
+          python3 .github/ergo/post-review.py \
+            --review "$out/review.json" --diff "$out/pr.diff" --meta "$out/meta.json" \
+            --commit "$HEAD_SHA" --run-url "$RUN_URL" --max-comments "$MAX_COMMENTS" \
+            --out "$RUNNER_TEMP/payload.json" --fallback "$RUNNER_TEMP/payload-body-only.json"
+
+          # GitHub rejects the whole review if any inline comment doesn't map to the diff. post-review.py only keeps
+          # comments on lines in the diff, but if GitHub still says no, post the findings in the review body instead.
+          if ! gh api "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" --input "$RUNNER_TEMP/payload.json" --jq .html_url; then
+            echo "::warning::GitHub rejected the inline comments. Posting the findings in the review body instead."
+            gh api "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" --input "$RUNNER_TEMP/payload-body-only.json" --jq .html_url
+          fi
