@@ -7,6 +7,9 @@ Ergo 1.0 is a reasoning model for text, available on the Amazon Bedrock Runtime 
 3. [Setting up coding harnesses](#3-setting-up-coding-harnesses): OpenCode, Codex CLI and Claude Code
 4. [Examples](#4-examples): end-to-end samples built on Ergo 1.0
 
+To learn Ergo 1.0 hands-on, try the [getting-started notebooks](getting-started/): four short Jupyter notebooks that
+cover the OpenAI-compatible APIs, the Converse API, Ergo's core skills and agents built with Strands Agents.
+
 ## Model IDs and Regions
 
 Call Ergo 1.0 through a cross-Region inference profile:
@@ -342,6 +345,7 @@ Codex may print *"Model metadata for `global.amazon.ergo-1.0` not found"*. You c
 
 | Example | What it does |
 |---|---|
+| [Getting-started notebooks](getting-started/) | Four Jupyter notebooks, about 15–20 minutes each: first calls with the Responses and Chat Completions APIs, the Converse API with tool use and prompt caching, core skills such as code generation, structured outputs and web search, and agents built with Strands Agents. |
 | [Turn GitHub issues into pull requests](examples/github-issue-to-pr/) | A GitHub Actions workflow: when a maintainer labels an issue `ergo-fix`, Ergo 1.0 in OpenCode or Codex CLI fixes the code, runs the tests and opens a draft PR. It signs in with GitHub OIDC and a short-term Bedrock API key, so no AWS keys are stored in GitHub. |
 
 ---
