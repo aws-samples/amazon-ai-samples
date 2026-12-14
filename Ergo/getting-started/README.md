@@ -58,7 +58,7 @@ Running the notebooks makes billed Amazon Bedrock calls. Each notebook prints an
 | --- | --- |
 | [01_getting_started.ipynb](01_getting_started.ipynb) | First calls with the OpenAI SDK: Responses and Chat Completions APIs, multi-turn, streaming, reasoning effort and cost estimates |
 | [02_using_converse_api.ipynb](02_using_converse_api.ipynb) | Ergo with `boto3` and the Converse API: multi-turn, streaming, summarized reasoning, tool use and prompt caching |
-| [03_skills_examples.ipynb](03_skills_examples.ipynb) | What Ergo is good at: code generation, bug fixing, structured outputs, web search, long context and a policy-checking task |
+| [03_use_case_examples.ipynb](03_use_case_examples.ipynb) | Use case examples: code generation, bug fixing, structured outputs, web search, long context and a policy-checking task |
 | [04_strands_examples.ipynb](04_strands_examples.ipynb) | Build agents with Strands Agents: custom tools, built-in file tools limited to one folder, a small coding agent and streaming |
 
 Run the notebooks in order the first time. Each one also runs on its own: its first code cell installs the packages it
