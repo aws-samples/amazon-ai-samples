@@ -1,0 +1,85 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# OpenTelemetry collector (AWS Distro for OpenTelemetry). One Deployment that
+#   - receives traces over OTLP from vLLM (and, later, Codex) and forwards them to Jaeger,
+#   - scrapes vLLM's /metrics and the NVIDIA DCGM exporter and re-exposes them on :8889 for Prometheus.
+# ClusterIP only: nothing here is reachable from outside the cluster. In production, swap the Jaeger and Prometheus
+# exporters for AWS X-Ray and Amazon Managed Service for Prometheus (awsxray / prometheusremotewrite + Pod Identity).
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: otel-collector, namespace: observability }
+data:
+  config.yaml: |
+    extensions:
+      health_check: { endpoint: 0.0.0.0:13133 }
+    receivers:
+      otlp:
+        protocols:
+          grpc: { endpoint: 0.0.0.0:4317 }
+          http: { endpoint: 0.0.0.0:4318 }
+      prometheus:
+        config:
+          scrape_configs:
+            - job_name: vllm
+              scrape_interval: 15s
+              metrics_path: /metrics
+              static_configs:
+                - targets: ["ergo-gpu-llm.ergo-demo.svc.cluster.local:80"]
+                  labels: { service: ergo-vllm, release: ergo-gpu }
+            - job_name: dcgm
+              scrape_interval: 15s
+              static_configs:
+                - targets: ["dcgm-exporter.observability.svc.cluster.local:9400"]
+    processors:
+      batch: {}
+      memory_limiter: { check_interval: 5s, limit_mib: 400, spike_limit_mib: 100 }
+    exporters:
+      prometheus:
+        endpoint: 0.0.0.0:8889
+        metric_expiration: 5m
+      otlp/jaeger:
+        endpoint: jaeger.observability.svc.cluster.local:4317
+        tls: { insecure: true }   # in-cluster hop to the Jaeger pod; no traffic leaves the cluster
+    service:
+      extensions: [health_check]
+      pipelines:
+        metrics: { receivers: [prometheus], processors: [memory_limiter, batch], exporters: [prometheus] }
+        traces:  { receivers: [otlp],       processors: [memory_limiter, batch], exporters: [otlp/jaeger] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: otel-collector, namespace: observability, labels: { app: otel-collector } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: otel-collector } }
+  template:
+    metadata: { labels: { app: otel-collector } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      nodeSelector: { workload: observability }
+      tolerations: [ { key: observability, operator: Exists, effect: NoSchedule } ]
+      containers:
+        - name: collector
+          image: public.ecr.aws/aws-observability/aws-otel-collector:v0.51.0
+          args: ["--config=/conf/config.yaml"]
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+            - { name: metrics, containerPort: 8889 }
+          readinessProbe: { httpGet: { path: /, port: 13133 } }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true, runAsUser: 10001, capabilities: { drop: ["ALL"] } }
+          volumeMounts: [ { name: conf, mountPath: /conf } ]
+      volumes: [ { name: conf, configMap: { name: otel-collector } } ]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: otel-collector, namespace: observability, labels: { app: otel-collector } }
+spec:
+  type: ClusterIP
+  selector: { app: otel-collector }
+  ports:
+    - { name: otlp-grpc, port: 4317, targetPort: 4317 }
+    - { name: otlp-http, port: 4318, targetPort: 4318 }
+    - { name: metrics, port: 8889, targetPort: 8889 }

@@ -1,0 +1,59 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# GPU node group for real Ergo, bound to an EC2 Capacity Block. Rendered by scripts/gpu-nodegroup.sh with envsubst
+# (values from config.env or your shell). Same cluster metadata as infra/eksctl-cluster.yaml, so eksctl adds to it.
+#  - one managed node group "gpu" pinned to the Capacity Block's AZ and reservation (marketType capacity-block)
+#  - created with desiredCapacity 0 before the block starts; scripts/gpu-nodegroup.sh scale 1 when the window opens
+#  - eksctl picks the EKS AL2023 NVIDIA AMI for P instance types and installs the NVIDIA device plugin
+#  - large gp3 root volume holds the 626 GB MXFP4 weights (the chart's emptyDir lives on it)
+#  - a pod identity lets only the vLLM service account read the weights prefix (no broad node S3 access)
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: ${CLUSTER_NAME}
+  region: ${AWS_REGION}
+  version: "${K8S_VERSION}"
+  tags:
+    project: ergo-on-eks
+    purpose: ergo-gpu
+iam:
+  podIdentityAssociations:
+    - namespace: ${NAMESPACE}
+      serviceAccountName: ${GPU_VLLM_SERVICE_ACCOUNT}
+      createServiceAccount: true
+      roleName: ${CLUSTER_NAME}-ergo-weights-read
+      permissionPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ListWeightsPrefix
+            Effect: Allow
+            Action: ["s3:ListBucket"]
+            Resource: ["arn:aws:s3:::${ERGO_WEIGHTS_BUCKET}"]
+            Condition: { StringLike: { "s3:prefix": ["${ERGO_WEIGHTS_PREFIX}*"] } }
+          - Sid: ReadWeights
+            Effect: Allow
+            Action: ["s3:GetObject"]
+            Resource: ["arn:aws:s3:::${ERGO_WEIGHTS_BUCKET}/${ERGO_WEIGHTS_PREFIX}*"]
+managedNodeGroups:
+  - name: gpu
+    instanceType: ${GPU_INSTANCE_TYPE}
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 0
+    minSize: 0
+    maxSize: 1
+    availabilityZones: ["${GPU_AZ}"]      # must equal the Capacity Block's AZ
+    privateNetworking: true
+    volumeSize: ${GPU_ROOT_VOLUME_GB}
+    volumeType: gp3
+    volumeIOPS: 16000
+    volumeThroughput: 1000
+    volumeEncrypted: true
+    disablePodIMDS: true                  # pods get AWS access only through pod identity
+    capacityReservation:
+      capacityReservationTarget:
+        capacityReservationID: ${GPU_CAPACITY_RESERVATION_ID}
+    instanceMarketOptions:
+      marketType: capacity-block
+    labels: { workload: accelerator }
+    taints:
+      - { key: accelerator, value: "true", effect: NoSchedule }

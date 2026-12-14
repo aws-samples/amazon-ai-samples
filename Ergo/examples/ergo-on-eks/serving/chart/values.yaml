@@ -1,0 +1,47 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# Default: CPU stand-in served by llama.cpp (llama-server). OpenAI-compatible on :8080 (/v1/chat/completions).
+modelName: smollm2-360m-instruct      # served model id (the "model" field clients send)
+image:
+  repository: ghcr.io/ggml-org/llama.cpp
+  tag: server-b5350                    # pinned; amd64 manifest verified on ghcr.io
+  pullPolicy: IfNotPresent
+containerPort: 8080
+# Server command line. Weights are expected at /models/model.gguf (see weights.*).
+command: ["/app/llama-server"]
+args:
+  - --model
+  - /models/model.gguf
+  - --alias
+  - $(MODEL_NAME)
+  - --host
+  - 0.0.0.0
+  - --port
+  - "8080"
+  - --ctx-size
+  - "4096"
+  - --threads
+  - "4"
+  - --metrics   # exposes /metrics (queue depth, slots, cache) for the scenario runner
+  - --jinja     # enables tool calling via the model's chat template
+healthPath: /health
+weights:
+  # mode http: init container curls a single file into an emptyDir.
+  # mode s3:   init container runs `aws s3 cp` (needs an IRSA / Pod Identity role; see cookbook/05-reserve-gpu-capacity.md).
+  mode: http
+  mountPath: /models
+  hostPath: ""                         # set to a node path to keep weights across pod replacements (default: emptyDir)
+  fileName: model.gguf
+  http:
+    url: https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q8_0.gguf
+    image: curlimages/curl:8.11.1
+  s3:
+    uri: ""                            # e.g. s3://my-bucket/ergo/ (a prefix, synced recursively)
+    image: public.ecr.aws/aws-cli/aws-cli:2.22.35
+    serviceAccountName: ""
+resources:
+  requests: { cpu: "3", memory: 3Gi }
+  limits: { memory: 6Gi }
+nodeSelector: { workload: cpu-standin }
+tolerations: []
+env: []

@@ -1,0 +1,144 @@
+{
+ "_comment": "Verdict rules and prices for bench/scenarios.py. A rule passes when the value meets pass_min / pass_max, warns when it only meets warn_min / warn_max, and fails otherwise. null on every limit means no target yet: the report says 'no target yet, set after first Ergo run' and the rule does not affect the verdict. agg: how repeats combine (min = worst case for a ratio, max = worst case for a count, median otherwise). provisional = a first guess, revisit after the first Ergo run.",
+ "rules": {
+  "S1": [
+   {
+    "metric": "restarts",
+    "label": "Container restarts",
+    "agg": "max",
+    "pass_max": 0,
+    "warn_max": null
+   },
+   {
+    "metric": "ready_s",
+    "label": "Pod created to Ready (s), under the 1800 s ready timeout",
+    "agg": "max",
+    "pass_max": 1800,
+    "warn_max": null
+   }
+  ],
+  "S2": [
+   {
+    "metric": "stream_ok_ratio",
+    "label": "Streams that finished",
+    "agg": "min",
+    "pass_min": 1.0,
+    "warn_min": 0.9
+   },
+   {
+    "metric": "nonstream_ok",
+    "label": "Non-streaming request returned HTTP 200",
+    "agg": "min",
+    "pass_min": 1,
+    "warn_min": null
+   },
+   {
+    "metric": "ttft_p50_s",
+    "label": "TTFT p50 (s)",
+    "pass_max": null,
+    "warn_max": null
+   },
+   {
+    "metric": "decode_tok_s_p50",
+    "label": "Decode tokens/s per request, p50",
+    "pass_min": null,
+    "warn_min": null
+   }
+  ],
+  "S4": [
+   {
+    "metric": "valid_ratio",
+    "label": "Tool calls with valid name and arguments",
+    "agg": "min",
+    "pass_min": 0.9,
+    "warn_min": 0.6,
+    "provisional": true
+   }
+  ],
+  "S5": [
+   {
+    "metric": "ok",
+    "label": "Streaming request with tools finished",
+    "agg": "min",
+    "pass_min": 1,
+    "warn_min": null
+   }
+  ],
+  "S6": [
+   {
+    "metric": "fail_count",
+    "label": "Failed requests across the sweep",
+    "agg": "max",
+    "pass_max": 0,
+    "warn_max": null
+   },
+   {
+    "metric": "peak_tok_s",
+    "label": "Peak aggregate tokens/s",
+    "pass_min": null,
+    "warn_min": null
+   },
+   {
+    "metric": "scaling",
+    "label": "Peak vs 1 stream (x)",
+    "pass_min": null,
+    "warn_min": null
+   },
+   {
+    "metric": "ttft_p50_first_level_s",
+    "label": "TTFT p50 at the lowest concurrency (s)",
+    "pass_max": null,
+    "warn_max": null
+   }
+  ],
+  "S7": [
+   {
+    "metric": "fail_count",
+    "label": "Failed requests across the ladder",
+    "agg": "max",
+    "pass_max": 0,
+    "warn_max": null
+   },
+   {
+    "metric": "ttft_p50_largest_rung_s",
+    "label": "TTFT p50 at the largest rung (s)",
+    "pass_max": null,
+    "warn_max": null
+   }
+  ],
+  "S8": [
+   {
+    "metric": "cache_speedup",
+    "label": "Last turn: cold TTFT / warm TTFT (x)",
+    "agg": "min",
+    "pass_min": 1.5,
+    "warn_min": 1.1,
+    "provisional": true
+   }
+  ],
+  "S18": [
+   {
+    "metric": "pass_ratio",
+    "label": "Accuracy checks passed (skipped checks not counted)",
+    "agg": "min",
+    "pass_min": 1.0,
+    "warn_min": 0.75,
+    "provisional": true
+   }
+  ]
+ },
+ "prices": {
+  "_comment": "Cost per 1M tokens = node_hourly_usd / (tokens_per_sec * 3600) * 1e6. Override with --node-hourly-usd or NODE_HOURLY_USD.",
+  "stand_in": {
+   "instance": "m7i.xlarge",
+   "node_hourly_usd": 0.2016,
+   "label": "STAND-IN PRICE: m7i.xlarge on-demand, us-west-2, node only (unverified; excludes EKS control plane and storage)"
+  },
+  "ergo": {
+   "instance": "p6-b200.48xlarge",
+   "node_hourly_usd": 113.67,
+   "label": "Ergo on 1x p6-b200.48xlarge Capacity Block: $2,727.98 for 24 h = $113.67/h, paid whether busy or idle (node only; excludes EKS control plane, storage, CPU nodes)",
+   "reference": "your Capacity Block price divided by its hours, paid upfront"
+  }
+ }
+}

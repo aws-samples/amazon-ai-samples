@@ -1,0 +1,12 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# ClusterIP only: nothing is exposed to the internet. smoke.sh uses kubectl port-forward.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-llm
+spec:
+  type: ClusterIP
+  selector: { app: {{ .Release.Name }}-llm }
+  ports:
+    - { name: http, port: 80, targetPort: http }
