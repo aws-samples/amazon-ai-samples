@@ -1,0 +1,866 @@
+<!doctype html>
+<!--
+  HOW TO VIEW THIS PAGE
+  GitHub and GitLab show an .html file as source code, which is what you are reading now. To see the page itself:
+
+    1. Download this file and open it in your browser.
+       On GitHub use the "Download raw file" button above the code. On GitLab use the download icon.
+
+    2. Or clone the repository and open the file from your clone:
+         macOS:    open sample-reports/coding-agent-100-bugs-report.html
+         Linux:    xdg-open sample-reports/coding-agent-100-bugs-report.html
+         Windows:  start sample-reports\coding-agent-100-bugs-report.html
+
+    3. Or drag the downloaded file into a browser window, or press Ctrl+O (Cmd+O on a Mac) in the browser and choose it.
+
+  The page is one self-contained file. It needs no web server and loads nothing from the internet.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coding agent on 100 real bugs: summary report</title><style>
+body{font:14px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;margin:24px auto;max-width:1180px;padding:0 16px;color:#1f2937;background:#f8fafc}
+h1{font-size:24px;margin:0 0 4px} h2{font-size:17px;margin:0 0 4px} h3{font-size:14.5px;margin:18px 0 8px} a{color:#2563eb}
+.m{color:#6b7280;font-size:12.5px;font-weight:400} .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px 18px;margin:14px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.kpi{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px} .kpi .k{font-size:26px;font-weight:800;color:#0f172a}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.tile{display:block;border-radius:10px;padding:8px 10px;text-decoration:none;color:#0f172a;border:1px solid} .tile b{display:block;font-size:13px} .tile span{font-size:11.5px;color:#475569}
+.tile.ok{background:#dcfce7;border-color:#86efac} .tile.bad{background:#fee2e2;border-color:#fca5a5}
+table.bars{border-collapse:collapse;width:100%} table.bars th{text-align:left;font-size:12px;color:#6b7280;padding:2px 6px}
+.bn{width:150px;font-size:12.5px;padding:2px 6px;white-space:nowrap} .bc{padding:2px 6px;white-space:nowrap} .bc span{font-size:11.5px;color:#475569;margin-left:6px;vertical-align:middle}
+.bar{display:inline-block;height:12px;border-radius:3px;vertical-align:middle} .bar.ok{background:#22c55e} .bar.bad{background:#ef4444} .bar.cache{background:#93c5fd;border-radius:3px 0 0 3px} .bar.fresh{background:#1d4ed8;border-radius:0 3px 3px 0}
+table.det{border-collapse:collapse} table.det td{padding:4px 12px 4px 0;vertical-align:top;border-bottom:1px solid #f1f5f9} table.det td:first-child{color:#6b7280;white-space:nowrap}
+.pill{display:inline-block;padding:1px 10px;border-radius:10px;font-size:12px;font-weight:700;vertical-align:middle} .pill.ok{background:#dcfce7;color:#166534} .pill.bad{background:#fee2e2;color:#991b1b} .pill.warn{background:#fef3c7;color:#92400e}
+.note{background:#fffbeb;border-left:4px solid #f59e0b;border-radius:6px;padding:8px 12px;margin:8px 0}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:#0f172a;color:#fff;font-size:12px;align-items:center;justify-content:center;margin-right:8px}
+.strip{display:flex;flex-wrap:wrap;gap:2px;margin:4px 0 6px} .strip i{width:13px;height:20px;border-radius:3px;display:block} .strip i.fail{outline:2px solid #0f172a;outline-offset:-2px}
+.lg{margin-right:12px;white-space:nowrap} .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.say{background:#f1f5f9;border-left:4px solid #94a3b8;border-radius:6px;padding:8px 12px;white-space:pre-wrap;margin:6px 0}
+pre.issue{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;background:#f1f5f9;border-radius:8px;padding:10px;max-height:340px;overflow:auto}
+summary{cursor:pointer;color:#2563eb} .file{margin:8px 0 12px} .fname{font:12.5px ui-monospace,Menlo,monospace;padding:6px 10px;background:#0f172a;color:#e2e8f0;border-radius:8px 8px 0 0} .fname .m{color:#94a3b8}
+.sbs{max-height:560px;overflow:auto;border:1px solid #e5e7eb;border-top:0;border-radius:0 0 8px 8px}
+.sbs table{border-collapse:collapse;width:100%;table-layout:fixed;font:12px/1.45 ui-monospace,Menlo,monospace}
+.sbs th{position:sticky;top:0;background:#e2e8f0;text-align:left;padding:5px 8px;font:600 12px -apple-system,Segoe UI,sans-serif;z-index:1}
+.sbs td{padding:1px 8px;white-space:pre-wrap;word-break:break-word;vertical-align:top} .sbs td.n{width:44px;color:#94a3b8;text-align:right;user-select:none;background:#f8fafc}
+.sbs td.del{background:#fee2e2} .sbs td.add{background:#dcfce7} .sbs td.none{background:repeating-linear-gradient(45deg,#f1f5f9,#f1f5f9 6px,#e9eef5 6px,#e9eef5 12px)}
+.sbs tr.hunk td{background:#eff6ff;color:#1d4ed8;font-size:11.5px;padding:3px 8px;border-top:1px solid #dbeafe}
+.plus{color:#16a34a;font-weight:700} .minus{color:#dc2626;font-weight:700} .okt{color:#166534} .badt{color:#991b1b}
+ul.tests{list-style:none;padding:0;margin:4px 0;font:12px ui-monospace,Menlo,monospace} ul.tests li.ok{color:#166534} ul.tests li.bad{color:#991b1b}
+.flow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap} .flow div{flex:1;min-width:150px;background:#f1f5f9;border-radius:10px;padding:8px 10px;font-size:12.5px} .flow b{display:block;font-size:13px}
+</style></head><body>
+<h1>Coding agent on 100 real bugs: summary report</h1>
+<div class="m">Ergo on p6-b200.48xlarge (vLLM direct, Marlin, TP8 EP8), agent network locked, 100 more SWE-bench Verified tasks (random sample, seed 13), one attempt · OpenAI Codex CLI 0.175.0 with the model under test · tasks from
+<a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></div>
+<div class="kpis"><div class='kpi'><div class='k'>77 of 100</div><div class='m'>bugs resolved; 77 of them on the first attempt</div></div><div class='kpi'><div class='k'>128 min</div><div class='m'>whole run, 12 at a time</div></div><div class='kpi'><div class='k'>8.2 min</div><div class='m'>median agent time per attempt</div></div><div class='kpi'><div class='k'>83.5M</div><div class='m'>input tokens over 100 attempts, 96% from the prefix cache</div></div><div class='kpi'><div class='k'>1.82M</div><div class='m'>output tokens</div></div><div class='kpi'><div class='k'>$3.14</div><div class='m'>GPU node cost per resolved bug ($242 for the run at $113.67/h)</div></div></div>
+<div class="card"><h2>The 100 bugs at a glance</h2><div class="m" style="margin-bottom:8px">Green: the hidden tests passed. Red: they did not. Click a tile for that bug's numbers and links.</div><div class="tiles"><a class='tile ok' href='#astropy__astropy-14096' title='astropy__astropy-14096'><b>astropy-14096</b><span>30 min · 75 cmds · time limit</span></a><a class='tile ok' href='#astropy__astropy-7166' title='astropy__astropy-7166'><b>astropy-7166</b><span>3 min · 12 cmds</span></a><a class='tile ok' href='#django__django-11163' title='django__django-11163'><b>django-11163</b><span>1 min · 8 cmds</span></a><a class='tile ok' href='#django__django-11292' title='django__django-11292'><b>django-11292</b><span>10 min · 49 cmds</span></a><a class='tile bad' href='#django__django-11815' title='django__django-11815'><b>django-11815</b><span>26 min · 36 cmds</span></a><a class='tile ok' href='#django__django-11885' title='django__django-11885'><b>django-11885</b><span>30 min · 73 cmds · time limit</span></a><a class='tile ok' href='#django__django-11964' title='django__django-11964'><b>django-11964</b><span>5 min · 20 cmds</span></a><a class='tile ok' href='#django__django-11999' title='django__django-11999'><b>django-11999</b><span>19 min · 52 cmds</span></a><a class='tile ok' href='#django__django-12050' title='django__django-12050'><b>django-12050</b><span>3 min · 16 cmds</span></a><a class='tile ok' href='#django__django-12143' title='django__django-12143'><b>django-12143</b><span>2 min · 13 cmds</span></a><a class='tile ok' href='#django__django-12262' title='django__django-12262'><b>django-12262</b><span>5 min · 16 cmds</span></a><a class='tile ok' href='#django__django-12965' title='django__django-12965'><b>django-12965</b><span>30 min · 98 cmds · time limit</span></a><a class='tile ok' href='#django__django-13012' title='django__django-13012'><b>django-13012</b><span>4 min · 26 cmds</span></a><a class='tile ok' href='#django__django-13089' title='django__django-13089'><b>django-13089</b><span>1 min · 7 cmds</span></a><a class='tile ok' href='#django__django-13128' title='django__django-13128'><b>django-13128</b><span>13 min · 38 cmds</span></a><a class='tile ok' href='#django__django-13279' title='django__django-13279'><b>django-13279</b><span>4 min · 21 cmds</span></a><a class='tile ok' href='#django__django-13363' title='django__django-13363'><b>django-13363</b><span>2 min · 15 cmds</span></a><a class='tile bad' href='#django__django-13513' title='django__django-13513'><b>django-13513</b><span>16 min · 29 cmds</span></a><a class='tile ok' href='#django__django-13568' title='django__django-13568'><b>django-13568</b><span>11 min · 27 cmds</span></a><a class='tile ok' href='#django__django-13569' title='django__django-13569'><b>django-13569</b><span>30 min · 38 cmds · time limit</span></a><a class='tile ok' href='#django__django-13590' title='django__django-13590'><b>django-13590</b><span>4 min · 19 cmds</span></a><a class='tile bad' href='#django__django-13837' title='django__django-13837'><b>django-13837</b><span>19 min · 39 cmds</span></a><a class='tile bad' href='#django__django-13964' title='django__django-13964'><b>django-13964</b><span>30 min · 47 cmds · time limit</span></a><a class='tile ok' href='#django__django-14007' title='django__django-14007'><b>django-14007</b><span>20 min · 54 cmds</span></a><a class='tile ok' href='#django__django-14017' title='django__django-14017'><b>django-14017</b><span>26 min · 45 cmds</span></a><a class='tile bad' href='#django__django-14170' title='django__django-14170'><b>django-14170</b><span>4 min · 26 cmds</span></a><a class='tile ok' href='#django__django-14311' title='django__django-14311'><b>django-14311</b><span>10 min · 28 cmds</span></a><a class='tile bad' href='#django__django-14376' title='django__django-14376'><b>django-14376</b><span>2 min · 14 cmds</span></a><a class='tile ok' href='#django__django-14434' title='django__django-14434'><b>django-14434</b><span>4 min · 25 cmds</span></a><a class='tile bad' href='#django__django-14725' title='django__django-14725'><b>django-14725</b><span>23 min · 18 cmds</span></a><a class='tile bad' href='#django__django-15252' title='django__django-15252'><b>django-15252</b><span>30 min · 73 cmds · time limit</span></a><a class='tile ok' href='#django__django-15315' title='django__django-15315'><b>django-15315</b><span>4 min · 22 cmds</span></a><a class='tile ok' href='#django__django-15382' title='django__django-15382'><b>django-15382</b><span>26 min · 57 cmds</span></a><a class='tile ok' href='#django__django-15467' title='django__django-15467'><b>django-15467</b><span>10 min · 44 cmds</span></a><a class='tile ok' href='#django__django-15525' title='django__django-15525'><b>django-15525</b><span>5 min · 27 cmds</span></a><a class='tile ok' href='#django__django-15851' title='django__django-15851'><b>django-15851</b><span>1 min · 14 cmds</span></a><a class='tile ok' href='#django__django-16333' title='django__django-16333'><b>django-16333</b><span>4 min · 20 cmds</span></a><a class='tile ok' href='#django__django-16429' title='django__django-16429'><b>django-16429</b><span>3 min · 13 cmds</span></a><a class='tile ok' href='#django__django-16493' title='django__django-16493'><b>django-16493</b><span>2 min · 14 cmds</span></a><a class='tile ok' href='#django__django-16527' title='django__django-16527'><b>django-16527</b><span>3 min · 21 cmds</span></a><a class='tile ok' href='#django__django-16569' title='django__django-16569'><b>django-16569</b><span>1 min · 10 cmds</span></a><a class='tile ok' href='#django__django-16612' title='django__django-16612'><b>django-16612</b><span>5 min · 25 cmds</span></a><a class='tile bad' href='#django__django-16631' title='django__django-16631'><b>django-16631</b><span>30 min · 47 cmds · time limit</span></a><a class='tile ok' href='#django__django-16801' title='django__django-16801'><b>django-16801</b><span>3 min · 16 cmds</span></a><a class='tile ok' href='#matplotlib__matplotlib-20488' title='matplotlib__matplotlib-20488'><b>matplotlib-20488</b><span>14 min · 46 cmds</span></a><a class='tile ok' href='#matplotlib__matplotlib-20826' title='matplotlib__matplotlib-20826'><b>matplotlib-20826</b><span>8 min · 51 cmds</span></a><a class='tile bad' href='#matplotlib__matplotlib-24870' title='matplotlib__matplotlib-24870'><b>matplotlib-24870</b><span>28 min · 50 cmds</span></a><a class='tile ok' href='#matplotlib__matplotlib-25332' title='matplotlib__matplotlib-25332'><b>matplotlib-25332</b><span>15 min · 52 cmds</span></a><a class='tile bad' href='#matplotlib__matplotlib-25960' title='matplotlib__matplotlib-25960'><b>matplotlib-25960</b><span>30 min · 83 cmds · time limit</span></a><a class='tile bad' href='#mwaskom__seaborn-3187' title='mwaskom__seaborn-3187'><b>seaborn-3187</b><span>23 min · 65 cmds</span></a><a class='tile ok' href='#pydata__xarray-3095' title='pydata__xarray-3095'><b>xarray-3095</b><span>4 min · 24 cmds</span></a><a class='tile ok' href='#pydata__xarray-4075' title='pydata__xarray-4075'><b>xarray-4075</b><span>7 min · 22 cmds</span></a><a class='tile ok' href='#pydata__xarray-4356' title='pydata__xarray-4356'><b>xarray-4356</b><span>27 min · 53 cmds</span></a><a class='tile ok' href='#pydata__xarray-6721' title='pydata__xarray-6721'><b>xarray-6721</b><span>9 min · 54 cmds</span></a><a class='tile bad' href='#pylint-dev__pylint-4661' title='pylint-dev__pylint-4661'><b>pylint-4661</b><span>11 min · 18 cmds</span></a><a class='tile bad' href='#pylint-dev__pylint-8898' title='pylint-dev__pylint-8898'><b>pylint-8898</b><span>30 min · 49 cmds · time limit</span></a><a class='tile ok' href='#pytest-dev__pytest-10051' title='pytest-dev__pytest-10051'><b>pytest-10051</b><span>7 min · 21 cmds</span></a><a class='tile ok' href='#pytest-dev__pytest-10081' title='pytest-dev__pytest-10081'><b>pytest-10081</b><span>4 min · 28 cmds</span></a><a class='tile ok' href='#pytest-dev__pytest-7571' title='pytest-dev__pytest-7571'><b>pytest-7571</b><span>5 min · 23 cmds</span></a><a class='tile ok' href='#pytest-dev__pytest-8399' title='pytest-dev__pytest-8399'><b>pytest-8399</b><span>9 min · 41 cmds</span></a><a class='tile ok' href='#scikit-learn__scikit-learn-10844' title='scikit-learn__scikit-learn-10844'><b>scikit-learn-10844</b><span>11 min · 21 cmds</span></a><a class='tile ok' href='#scikit-learn__scikit-learn-12682' title='scikit-learn__scikit-learn-12682'><b>scikit-learn-12682</b><span>11 min · 45 cmds</span></a><a class='tile ok' href='#scikit-learn__scikit-learn-13124' title='scikit-learn__scikit-learn-13124'><b>scikit-learn-13124</b><span>6 min · 35 cmds</span></a><a class='tile ok' href='#scikit-learn__scikit-learn-13779' title='scikit-learn__scikit-learn-13779'><b>scikit-learn-13779</b><span>4 min · 19 cmds</span></a><a class='tile ok' href='#scikit-learn__scikit-learn-14087' title='scikit-learn__scikit-learn-14087'><b>scikit-learn-14087</b><span>7 min · 20 cmds</span></a><a class='tile ok' href='#scikit-learn__scikit-learn-14710' title='scikit-learn__scikit-learn-14710'><b>scikit-learn-14710</b><span>2 min · 14 cmds</span></a><a class='tile ok' href='#scikit-learn__scikit-learn-25102' title='scikit-learn__scikit-learn-25102'><b>scikit-learn-25102</b><span>30 min · 68 cmds · time limit</span></a><a class='tile ok' href='#scikit-learn__scikit-learn-25931' title='scikit-learn__scikit-learn-25931'><b>scikit-learn-25931</b><span>14 min · 37 cmds</span></a><a class='tile ok' href='#sphinx-doc__sphinx-10449' title='sphinx-doc__sphinx-10449'><b>sphinx-10449</b><span>12 min · 53 cmds</span></a><a class='tile bad' href='#sphinx-doc__sphinx-7985' title='sphinx-doc__sphinx-7985'><b>sphinx-7985</b><span>30 min · 51 cmds · time limit</span></a><a class='tile bad' href='#sphinx-doc__sphinx-8056' title='sphinx-doc__sphinx-8056'><b>sphinx-8056</b><span>19 min · 75 cmds</span></a><a class='tile ok' href='#sphinx-doc__sphinx-8120' title='sphinx-doc__sphinx-8120'><b>sphinx-8120</b><span>5 min · 31 cmds</span></a><a class='tile ok' href='#sphinx-doc__sphinx-8551' title='sphinx-doc__sphinx-8551'><b>sphinx-8551</b><span>7 min · 47 cmds</span></a><a class='tile ok' href='#sphinx-doc__sphinx-8595' title='sphinx-doc__sphinx-8595'><b>sphinx-8595</b><span>3 min · 22 cmds</span></a><a class='tile ok' href='#sphinx-doc__sphinx-8721' title='sphinx-doc__sphinx-8721'><b>sphinx-8721</b><span>6 min · 26 cmds</span></a><a class='tile bad' href='#sympy__sympy-13091' title='sympy__sympy-13091'><b>sympy-13091</b><span>30 min · 77 cmds · time limit</span></a><a class='tile ok' href='#sympy__sympy-13372' title='sympy__sympy-13372'><b>sympy-13372</b><span>3 min · 16 cmds</span></a><a class='tile ok' href='#sympy__sympy-13757' title='sympy__sympy-13757'><b>sympy-13757</b><span>7 min · 40 cmds</span></a><a class='tile ok' href='#sympy__sympy-13852' title='sympy__sympy-13852'><b>sympy-13852</b><span>8 min · 26 cmds</span></a><a class='tile ok' href='#sympy__sympy-13878' title='sympy__sympy-13878'><b>sympy-13878</b><span>29 min · 66 cmds</span></a><a class='tile ok' href='#sympy__sympy-14711' title='sympy__sympy-14711'><b>sympy-14711</b><span>2 min · 17 cmds</span></a><a class='tile ok' href='#sympy__sympy-15349' title='sympy__sympy-15349'><b>sympy-15349</b><span>2 min · 15 cmds</span></a><a class='tile ok' href='#sympy__sympy-15599' title='sympy__sympy-15599'><b>sympy-15599</b><span>15 min · 31 cmds</span></a><a class='tile ok' href='#sympy__sympy-16450' title='sympy__sympy-16450'><b>sympy-16450</b><span>25 min · 48 cmds</span></a><a class='tile bad' href='#sympy__sympy-16597' title='sympy__sympy-16597'><b>sympy-16597</b><span>30 min · 66 cmds · time limit</span></a><a class='tile ok' href='#sympy__sympy-16792' title='sympy__sympy-16792'><b>sympy-16792</b><span>6 min · 43 cmds</span></a><a class='tile bad' href='#sympy__sympy-17318' title='sympy__sympy-17318'><b>sympy-17318</b><span>26 min · 56 cmds</span></a><a class='tile ok' href='#sympy__sympy-17630' title='sympy__sympy-17630'><b>sympy-17630</b><span>18 min · 74 cmds</span></a><a class='tile ok' href='#sympy__sympy-19637' title='sympy__sympy-19637'><b>sympy-19637</b><span>2 min · 11 cmds</span></a><a class='tile ok' href='#sympy__sympy-19954' title='sympy__sympy-19954'><b>sympy-19954</b><span>3 min · 15 cmds</span></a><a class='tile ok' href='#sympy__sympy-20154' title='sympy__sympy-20154'><b>sympy-20154</b><span>2 min · 13 cmds</span></a><a class='tile bad' href='#sympy__sympy-20438' title='sympy__sympy-20438'><b>sympy-20438</b><span>30 min · 93 cmds · time limit</span></a><a class='tile bad' href='#sympy__sympy-20916' title='sympy__sympy-20916'><b>sympy-20916</b><span>6 min · 23 cmds</span></a><a class='tile bad' href='#sympy__sympy-21930' title='sympy__sympy-21930'><b>sympy-21930</b><span>30 min · 55 cmds · time limit</span></a><a class='tile bad' href='#sympy__sympy-22080' title='sympy__sympy-22080'><b>sympy-22080</b><span>24 min · 78 cmds</span></a><a class='tile ok' href='#sympy__sympy-22456' title='sympy__sympy-22456'><b>sympy-22456</b><span>30 min · 92 cmds · time limit</span></a><a class='tile ok' href='#sympy__sympy-23534' title='sympy__sympy-23534'><b>sympy-23534</b><span>2 min · 17 cmds</span></a><a class='tile ok' href='#sympy__sympy-24213' title='sympy__sympy-24213'><b>sympy-24213</b><span>3 min · 23 cmds</span></a><a class='tile ok' href='#sympy__sympy-24443' title='sympy__sympy-24443'><b>sympy-24443</b><span>12 min · 40 cmds</span></a><a class='tile ok' href='#sympy__sympy-24539' title='sympy__sympy-24539'><b>sympy-24539</b><span>3 min · 17 cmds</span></a></div></div>
+<div class="card"><h2>Time and tokens per bug</h2>
+<table class="bars"><tr><th></th><th>Agent time, all attempts (green resolved, red not; ×2 = two attempts)</th><th>Input tokens, all attempts (light: served from the prefix cache, dark: computed)</th></tr><tr><td class='bn'><a href='#astropy__astropy-14096'>astropy-14096</a></td><td class='bc'><div class='bar ok' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#astropy__astropy-7166'>astropy-7166</a></td><td class='bc'><div class='bar ok' style='width:8.3%'></div><span>3.2 min</span></td><td class='bc'><div class='bar cache' style='width:2.8%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.23M</span></td></tr><tr><td class='bn'><a href='#django__django-11163'>django-11163</a></td><td class='bc'><div class='bar ok' style='width:1.7%'></div><span>0.7 min</span></td><td class='bc'><div class='bar cache' style='width:1.2%'></div><div class='bar fresh' style='width:0.0%'></div><span>0.10M</span></td></tr><tr><td class='bn'><a href='#django__django-11292'>django-11292</a></td><td class='bc'><div class='bar ok' style='width:26.8%'></div><span>10.3 min</span></td><td class='bc'><div class='bar cache' style='width:17.9%'></div><div class='bar fresh' style='width:0.6%'></div><span>1.49M</span></td></tr><tr><td class='bn'><a href='#django__django-11815'>django-11815</a></td><td class='bc'><div class='bar bad' style='width:66.4%'></div><span>25.5 min</span></td><td class='bc'><div class='bar cache' style='width:18.1%'></div><div class='bar fresh' style='width:1.2%'></div><span>1.55M</span></td></tr><tr><td class='bn'><a href='#django__django-11885'>django-11885</a></td><td class='bc'><div class='bar ok' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#django__django-11964'>django-11964</a></td><td class='bc'><div class='bar ok' style='width:13.0%'></div><span>5.0 min</span></td><td class='bc'><div class='bar cache' style='width:2.6%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.23M</span></td></tr><tr><td class='bn'><a href='#django__django-11999'>django-11999</a></td><td class='bc'><div class='bar ok' style='width:48.3%'></div><span>18.6 min</span></td><td class='bc'><div class='bar cache' style='width:28.5%'></div><div class='bar fresh' style='width:0.9%'></div><span>2.36M</span></td></tr><tr><td class='bn'><a href='#django__django-12050'>django-12050</a></td><td class='bc'><div class='bar ok' style='width:6.7%'></div><span>2.6 min</span></td><td class='bc'><div class='bar cache' style='width:3.5%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.29M</span></td></tr><tr><td class='bn'><a href='#django__django-12143'>django-12143</a></td><td class='bc'><div class='bar ok' style='width:4.8%'></div><span>1.9 min</span></td><td class='bc'><div class='bar cache' style='width:2.1%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.18M</span></td></tr><tr><td class='bn'><a href='#django__django-12262'>django-12262</a></td><td class='bc'><div class='bar ok' style='width:12.4%'></div><span>4.8 min</span></td><td class='bc'><div class='bar cache' style='width:4.8%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.41M</span></td></tr><tr><td class='bn'><a href='#django__django-12965'>django-12965</a></td><td class='bc'><div class='bar ok' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#django__django-13012'>django-13012</a></td><td class='bc'><div class='bar ok' style='width:11.2%'></div><span>4.3 min</span></td><td class='bc'><div class='bar cache' style='width:6.3%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.53M</span></td></tr><tr><td class='bn'><a href='#django__django-13089'>django-13089</a></td><td class='bc'><div class='bar ok' style='width:3.1%'></div><span>1.2 min</span></td><td class='bc'><div class='bar cache' style='width:1.3%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.11M</span></td></tr><tr><td class='bn'><a href='#django__django-13128'>django-13128</a></td><td class='bc'><div class='bar ok' style='width:34.3%'></div><span>13.2 min</span></td><td class='bc'><div class='bar cache' style='width:14.4%'></div><div class='bar fresh' style='width:0.6%'></div><span>1.20M</span></td></tr><tr><td class='bn'><a href='#django__django-13279'>django-13279</a></td><td class='bc'><div class='bar ok' style='width:10.7%'></div><span>4.1 min</span></td><td class='bc'><div class='bar cache' style='width:4.4%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.38M</span></td></tr><tr><td class='bn'><a href='#django__django-13363'>django-13363</a></td><td class='bc'><div class='bar ok' style='width:5.4%'></div><span>2.1 min</span></td><td class='bc'><div class='bar cache' style='width:2.5%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.22M</span></td></tr><tr><td class='bn'><a href='#django__django-13513'>django-13513</a></td><td class='bc'><div class='bar bad' style='width:40.6%'></div><span>15.6 min</span></td><td class='bc'><div class='bar cache' style='width:7.9%'></div><div class='bar fresh' style='width:0.8%'></div><span>0.70M</span></td></tr><tr><td class='bn'><a href='#django__django-13568'>django-13568</a></td><td class='bc'><div class='bar ok' style='width:27.6%'></div><span>10.6 min</span></td><td class='bc'><div class='bar cache' style='width:7.5%'></div><div class='bar fresh' style='width:0.5%'></div><span>0.64M</span></td></tr><tr><td class='bn'><a href='#django__django-13569'>django-13569</a></td><td class='bc'><div class='bar ok' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#django__django-13590'>django-13590</a></td><td class='bc'><div class='bar ok' style='width:9.3%'></div><span>3.6 min</span></td><td class='bc'><div class='bar cache' style='width:3.2%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.27M</span></td></tr><tr><td class='bn'><a href='#django__django-13837'>django-13837</a></td><td class='bc'><div class='bar bad' style='width:50.4%'></div><span>19.4 min</span></td><td class='bc'><div class='bar cache' style='width:12.6%'></div><div class='bar fresh' style='width:0.9%'></div><span>1.08M</span></td></tr><tr><td class='bn'><a href='#django__django-13964'>django-13964</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#django__django-14007'>django-14007</a></td><td class='bc'><div class='bar ok' style='width:52.8%'></div><span>20.3 min</span></td><td class='bc'><div class='bar cache' style='width:22.1%'></div><div class='bar fresh' style='width:0.9%'></div><span>1.84M</span></td></tr><tr><td class='bn'><a href='#django__django-14017'>django-14017</a></td><td class='bc'><div class='bar ok' style='width:67.9%'></div><span>26.1 min</span></td><td class='bc'><div class='bar cache' style='width:19.7%'></div><div class='bar fresh' style='width:1.1%'></div><span>1.66M</span></td></tr><tr><td class='bn'><a href='#django__django-14170'>django-14170</a></td><td class='bc'><div class='bar bad' style='width:9.1%'></div><span>3.5 min</span></td><td class='bc'><div class='bar cache' style='width:4.3%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.37M</span></td></tr><tr><td class='bn'><a href='#django__django-14311'>django-14311</a></td><td class='bc'><div class='bar ok' style='width:26.0%'></div><span>10.0 min</span></td><td class='bc'><div class='bar cache' style='width:7.0%'></div><div class='bar fresh' style='width:0.5%'></div><span>0.60M</span></td></tr><tr><td class='bn'><a href='#django__django-14376'>django-14376</a></td><td class='bc'><div class='bar bad' style='width:4.5%'></div><span>1.8 min</span></td><td class='bc'><div class='bar cache' style='width:2.4%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.20M</span></td></tr><tr><td class='bn'><a href='#django__django-14434'>django-14434</a></td><td class='bc'><div class='bar ok' style='width:11.4%'></div><span>4.4 min</span></td><td class='bc'><div class='bar cache' style='width:5.2%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.44M</span></td></tr><tr><td class='bn'><a href='#django__django-14725'>django-14725</a></td><td class='bc'><div class='bar bad' style='width:60.4%'></div><span>23.2 min</span></td><td class='bc'><div class='bar cache' style='width:12.4%'></div><div class='bar fresh' style='width:0.9%'></div><span>1.07M</span></td></tr><tr><td class='bn'><a href='#django__django-15252'>django-15252</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#django__django-15315'>django-15315</a></td><td class='bc'><div class='bar ok' style='width:11.5%'></div><span>4.4 min</span></td><td class='bc'><div class='bar cache' style='width:3.7%'></div><div class='bar fresh' style='width:0.5%'></div><span>0.34M</span></td></tr><tr><td class='bn'><a href='#django__django-15382'>django-15382</a></td><td class='bc'><div class='bar ok' style='width:66.9%'></div><span>25.7 min</span></td><td class='bc'><div class='bar cache' style='width:41.8%'></div><div class='bar fresh' style='width:1.2%'></div><span>3.45M</span></td></tr><tr><td class='bn'><a href='#django__django-15467'>django-15467</a></td><td class='bc'><div class='bar ok' style='width:25.1%'></div><span>9.7 min</span></td><td class='bc'><div class='bar cache' style='width:12.1%'></div><div class='bar fresh' style='width:0.5%'></div><span>1.01M</span></td></tr><tr><td class='bn'><a href='#django__django-15525'>django-15525</a></td><td class='bc'><div class='bar ok' style='width:13.7%'></div><span>5.2 min</span></td><td class='bc'><div class='bar cache' style='width:7.4%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.62M</span></td></tr><tr><td class='bn'><a href='#django__django-15851'>django-15851</a></td><td class='bc'><div class='bar ok' style='width:3.3%'></div><span>1.3 min</span></td><td class='bc'><div class='bar cache' style='width:1.8%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.16M</span></td></tr><tr><td class='bn'><a href='#django__django-16333'>django-16333</a></td><td class='bc'><div class='bar ok' style='width:9.8%'></div><span>3.8 min</span></td><td class='bc'><div class='bar cache' style='width:5.1%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.43M</span></td></tr><tr><td class='bn'><a href='#django__django-16429'>django-16429</a></td><td class='bc'><div class='bar ok' style='width:7.5%'></div><span>2.9 min</span></td><td class='bc'><div class='bar cache' style='width:1.7%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.16M</span></td></tr><tr><td class='bn'><a href='#django__django-16493'>django-16493</a></td><td class='bc'><div class='bar ok' style='width:4.7%'></div><span>1.8 min</span></td><td class='bc'><div class='bar cache' style='width:1.9%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.16M</span></td></tr><tr><td class='bn'><a href='#django__django-16527'>django-16527</a></td><td class='bc'><div class='bar ok' style='width:7.2%'></div><span>2.8 min</span></td><td class='bc'><div class='bar cache' style='width:4.6%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.39M</span></td></tr><tr><td class='bn'><a href='#django__django-16569'>django-16569</a></td><td class='bc'><div class='bar ok' style='width:3.6%'></div><span>1.4 min</span></td><td class='bc'><div class='bar cache' style='width:2.0%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.16M</span></td></tr><tr><td class='bn'><a href='#django__django-16612'>django-16612</a></td><td class='bc'><div class='bar ok' style='width:13.4%'></div><span>5.2 min</span></td><td class='bc'><div class='bar cache' style='width:7.3%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.61M</span></td></tr><tr><td class='bn'><a href='#django__django-16631'>django-16631</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#django__django-16801'>django-16801</a></td><td class='bc'><div class='bar ok' style='width:6.7%'></div><span>2.6 min</span></td><td class='bc'><div class='bar cache' style='width:3.7%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.31M</span></td></tr><tr><td class='bn'><a href='#matplotlib__matplotlib-20488'>matplotlib-20488</a></td><td class='bc'><div class='bar ok' style='width:35.3%'></div><span>13.6 min</span></td><td class='bc'><div class='bar cache' style='width:19.0%'></div><div class='bar fresh' style='width:0.7%'></div><span>1.58M</span></td></tr><tr><td class='bn'><a href='#matplotlib__matplotlib-20826'>matplotlib-20826</a></td><td class='bc'><div class='bar ok' style='width:20.6%'></div><span>7.9 min</span></td><td class='bc'><div class='bar cache' style='width:22.0%'></div><div class='bar fresh' style='width:0.7%'></div><span>1.82M</span></td></tr><tr><td class='bn'><a href='#matplotlib__matplotlib-24870'>matplotlib-24870</a></td><td class='bc'><div class='bar bad' style='width:72.2%'></div><span>27.8 min</span></td><td class='bc'><div class='bar cache' style='width:32.5%'></div><div class='bar fresh' style='width:1.2%'></div><span>2.70M</span></td></tr><tr><td class='bn'><a href='#matplotlib__matplotlib-25332'>matplotlib-25332</a></td><td class='bc'><div class='bar ok' style='width:39.8%'></div><span>15.3 min</span></td><td class='bc'><div class='bar cache' style='width:21.4%'></div><div class='bar fresh' style='width:0.8%'></div><span>1.78M</span></td></tr><tr><td class='bn'><a href='#matplotlib__matplotlib-25960'>matplotlib-25960</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#mwaskom__seaborn-3187'>seaborn-3187</a></td><td class='bc'><div class='bar bad' style='width:61.0%'></div><span>23.4 min</span></td><td class='bc'><div class='bar cache' style='width:40.8%'></div><div class='bar fresh' style='width:1.2%'></div><span>3.37M</span></td></tr><tr><td class='bn'><a href='#pydata__xarray-3095'>xarray-3095</a></td><td class='bc'><div class='bar ok' style='width:9.3%'></div><span>3.6 min</span></td><td class='bc'><div class='bar cache' style='width:5.1%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.43M</span></td></tr><tr><td class='bn'><a href='#pydata__xarray-4075'>xarray-4075</a></td><td class='bc'><div class='bar ok' style='width:18.5%'></div><span>7.1 min</span></td><td class='bc'><div class='bar cache' style='width:5.7%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.48M</span></td></tr><tr><td class='bn'><a href='#pydata__xarray-4356'>xarray-4356</a></td><td class='bc'><div class='bar ok' style='width:71.2%'></div><span>27.4 min</span></td><td class='bc'><div class='bar cache' style='width:34.0%'></div><div class='bar fresh' style='width:1.0%'></div><span>2.81M</span></td></tr><tr><td class='bn'><a href='#pydata__xarray-6721'>xarray-6721</a></td><td class='bc'><div class='bar ok' style='width:22.5%'></div><span>8.7 min</span></td><td class='bc'><div class='bar cache' style='width:13.2%'></div><div class='bar fresh' style='width:0.8%'></div><span>1.12M</span></td></tr><tr><td class='bn'><a href='#pylint-dev__pylint-4661'>pylint-4661</a></td><td class='bc'><div class='bar bad' style='width:28.5%'></div><span>10.9 min</span></td><td class='bc'><div class='bar cache' style='width:4.6%'></div><div class='bar fresh' style='width:0.5%'></div><span>0.41M</span></td></tr><tr><td class='bn'><a href='#pylint-dev__pylint-8898'>pylint-8898</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#pytest-dev__pytest-10051'>pytest-10051</a></td><td class='bc'><div class='bar ok' style='width:18.9%'></div><span>7.2 min</span></td><td class='bc'><div class='bar cache' style='width:5.0%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.43M</span></td></tr><tr><td class='bn'><a href='#pytest-dev__pytest-10081'>pytest-10081</a></td><td class='bc'><div class='bar ok' style='width:10.8%'></div><span>4.2 min</span></td><td class='bc'><div class='bar cache' style='width:6.4%'></div><div class='bar fresh' style='width:0.7%'></div><span>0.57M</span></td></tr><tr><td class='bn'><a href='#pytest-dev__pytest-7571'>pytest-7571</a></td><td class='bc'><div class='bar ok' style='width:13.1%'></div><span>5.0 min</span></td><td class='bc'><div class='bar cache' style='width:4.3%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.38M</span></td></tr><tr><td class='bn'><a href='#pytest-dev__pytest-8399'>pytest-8399</a></td><td class='bc'><div class='bar ok' style='width:23.9%'></div><span>9.2 min</span></td><td class='bc'><div class='bar cache' style='width:17.2%'></div><div class='bar fresh' style='width:0.6%'></div><span>1.43M</span></td></tr><tr><td class='bn'><a href='#scikit-learn__scikit-learn-10844'>scikit-learn-10844</a></td><td class='bc'><div class='bar ok' style='width:28.9%'></div><span>11.1 min</span></td><td class='bc'><div class='bar cache' style='width:5.3%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.46M</span></td></tr><tr><td class='bn'><a href='#scikit-learn__scikit-learn-12682'>scikit-learn-12682</a></td><td class='bc'><div class='bar ok' style='width:28.5%'></div><span>10.9 min</span></td><td class='bc'><div class='bar cache' style='width:11.0%'></div><div class='bar fresh' style='width:0.7%'></div><span>0.94M</span></td></tr><tr><td class='bn'><a href='#scikit-learn__scikit-learn-13124'>scikit-learn-13124</a></td><td class='bc'><div class='bar ok' style='width:15.6%'></div><span>6.0 min</span></td><td class='bc'><div class='bar cache' style='width:4.9%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.43M</span></td></tr><tr><td class='bn'><a href='#scikit-learn__scikit-learn-13779'>scikit-learn-13779</a></td><td class='bc'><div class='bar ok' style='width:9.4%'></div><span>3.6 min</span></td><td class='bc'><div class='bar cache' style='width:2.6%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.23M</span></td></tr><tr><td class='bn'><a href='#scikit-learn__scikit-learn-14087'>scikit-learn-14087</a></td><td class='bc'><div class='bar ok' style='width:18.0%'></div><span>6.9 min</span></td><td class='bc'><div class='bar cache' style='width:5.5%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.47M</span></td></tr><tr><td class='bn'><a href='#scikit-learn__scikit-learn-14710'>scikit-learn-14710</a></td><td class='bc'><div class='bar ok' style='width:6.2%'></div><span>2.4 min</span></td><td class='bc'><div class='bar cache' style='width:4.1%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.35M</span></td></tr><tr><td class='bn'><a href='#scikit-learn__scikit-learn-25102'>scikit-learn-25102</a></td><td class='bc'><div class='bar ok' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#scikit-learn__scikit-learn-25931'>scikit-learn-25931</a></td><td class='bc'><div class='bar ok' style='width:37.7%'></div><span>14.5 min</span></td><td class='bc'><div class='bar cache' style='width:12.0%'></div><div class='bar fresh' style='width:0.7%'></div><span>1.01M</span></td></tr><tr><td class='bn'><a href='#sphinx-doc__sphinx-10449'>sphinx-10449</a></td><td class='bc'><div class='bar ok' style='width:32.0%'></div><span>12.3 min</span></td><td class='bc'><div class='bar cache' style='width:19.5%'></div><div class='bar fresh' style='width:0.8%'></div><span>1.63M</span></td></tr><tr><td class='bn'><a href='#sphinx-doc__sphinx-7985'>sphinx-7985</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#sphinx-doc__sphinx-8056'>sphinx-8056</a></td><td class='bc'><div class='bar bad' style='width:49.2%'></div><span>18.9 min</span></td><td class='bc'><div class='bar cache' style='width:30.4%'></div><div class='bar fresh' style='width:1.1%'></div><span>2.53M</span></td></tr><tr><td class='bn'><a href='#sphinx-doc__sphinx-8120'>sphinx-8120</a></td><td class='bc'><div class='bar ok' style='width:13.0%'></div><span>5.0 min</span></td><td class='bc'><div class='bar cache' style='width:8.6%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.72M</span></td></tr><tr><td class='bn'><a href='#sphinx-doc__sphinx-8551'>sphinx-8551</a></td><td class='bc'><div class='bar ok' style='width:17.2%'></div><span>6.6 min</span></td><td class='bc'><div class='bar cache' style='width:17.6%'></div><div class='bar fresh' style='width:0.6%'></div><span>1.46M</span></td></tr><tr><td class='bn'><a href='#sphinx-doc__sphinx-8595'>sphinx-8595</a></td><td class='bc'><div class='bar ok' style='width:6.7%'></div><span>2.6 min</span></td><td class='bc'><div class='bar cache' style='width:3.7%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.33M</span></td></tr><tr><td class='bn'><a href='#sphinx-doc__sphinx-8721'>sphinx-8721</a></td><td class='bc'><div class='bar ok' style='width:15.8%'></div><span>6.1 min</span></td><td class='bc'><div class='bar cache' style='width:8.7%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.73M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-13091'>sympy-13091</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-13372'>sympy-13372</a></td><td class='bc'><div class='bar ok' style='width:7.9%'></div><span>3.0 min</span></td><td class='bc'><div class='bar cache' style='width:2.7%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.23M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-13757'>sympy-13757</a></td><td class='bc'><div class='bar ok' style='width:18.1%'></div><span>7.0 min</span></td><td class='bc'><div class='bar cache' style='width:11.2%'></div><div class='bar fresh' style='width:0.4%'></div><span>0.93M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-13852'>sympy-13852</a></td><td class='bc'><div class='bar ok' style='width:22.0%'></div><span>8.5 min</span></td><td class='bc'><div class='bar cache' style='width:10.8%'></div><div class='bar fresh' style='width:0.5%'></div><span>0.91M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-13878'>sympy-13878</a></td><td class='bc'><div class='bar ok' style='width:76.4%'></div><span>29.4 min</span></td><td class='bc'><div class='bar cache' style='width:75.2%'></div><div class='bar fresh' style='width:2.8%'></div><span>6.26M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-14711'>sympy-14711</a></td><td class='bc'><div class='bar ok' style='width:5.3%'></div><span>2.0 min</span></td><td class='bc'><div class='bar cache' style='width:3.1%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.26M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-15349'>sympy-15349</a></td><td class='bc'><div class='bar ok' style='width:6.3%'></div><span>2.4 min</span></td><td class='bc'><div class='bar cache' style='width:2.3%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.19M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-15599'>sympy-15599</a></td><td class='bc'><div class='bar ok' style='width:37.7%'></div><span>14.5 min</span></td><td class='bc'><div class='bar cache' style='width:11.3%'></div><div class='bar fresh' style='width:0.8%'></div><span>0.97M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-16450'>sympy-16450</a></td><td class='bc'><div class='bar ok' style='width:64.1%'></div><span>24.7 min</span></td><td class='bc'><div class='bar cache' style='width:33.9%'></div><div class='bar fresh' style='width:1.0%'></div><span>2.80M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-16597'>sympy-16597</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-16792'>sympy-16792</a></td><td class='bc'><div class='bar ok' style='width:15.6%'></div><span>6.0 min</span></td><td class='bc'><div class='bar cache' style='width:16.8%'></div><div class='bar fresh' style='width:0.6%'></div><span>1.40M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-17318'>sympy-17318</a></td><td class='bc'><div class='bar bad' style='width:68.2%'></div><span>26.2 min</span></td><td class='bc'><div class='bar cache' style='width:34.5%'></div><div class='bar fresh' style='width:1.3%'></div><span>2.87M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-17630'>sympy-17630</a></td><td class='bc'><div class='bar ok' style='width:46.4%'></div><span>17.9 min</span></td><td class='bc'><div class='bar cache' style='width:39.1%'></div><div class='bar fresh' style='width:1.0%'></div><span>3.22M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-19637'>sympy-19637</a></td><td class='bc'><div class='bar ok' style='width:4.2%'></div><span>1.6 min</span></td><td class='bc'><div class='bar cache' style='width:1.9%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.16M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-19954'>sympy-19954</a></td><td class='bc'><div class='bar ok' style='width:7.8%'></div><span>3.0 min</span></td><td class='bc'><div class='bar cache' style='width:3.8%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.32M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-20154'>sympy-20154</a></td><td class='bc'><div class='bar ok' style='width:4.9%'></div><span>1.9 min</span></td><td class='bc'><div class='bar cache' style='width:2.0%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.17M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-20438'>sympy-20438</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-20916'>sympy-20916</a></td><td class='bc'><div class='bar bad' style='width:14.7%'></div><span>5.7 min</span></td><td class='bc'><div class='bar cache' style='width:5.0%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.43M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-21930'>sympy-21930</a></td><td class='bc'><div class='bar bad' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-22080'>sympy-22080</a></td><td class='bc'><div class='bar bad' style='width:61.1%'></div><span>23.5 min</span></td><td class='bc'><div class='bar cache' style='width:41.0%'></div><div class='bar fresh' style='width:2.8%'></div><span>3.52M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-22456'>sympy-22456</a></td><td class='bc'><div class='bar ok' style='width:78.0%'></div><span>30.0 min</span></td><td class='bc'><div class='bar cache' style='width:0.0%'></div><div class='bar fresh' style='width:0.0%'></div><span>not recorded (the agent hit its time limit)</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-23534'>sympy-23534</a></td><td class='bc'><div class='bar ok' style='width:5.2%'></div><span>2.0 min</span></td><td class='bc'><div class='bar cache' style='width:4.6%'></div><div class='bar fresh' style='width:0.2%'></div><span>0.38M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-24213'>sympy-24213</a></td><td class='bc'><div class='bar ok' style='width:8.3%'></div><span>3.2 min</span></td><td class='bc'><div class='bar cache' style='width:4.7%'></div><div class='bar fresh' style='width:0.3%'></div><span>0.40M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-24443'>sympy-24443</a></td><td class='bc'><div class='bar ok' style='width:31.8%'></div><span>12.2 min</span></td><td class='bc'><div class='bar cache' style='width:15.7%'></div><div class='bar fresh' style='width:0.6%'></div><span>1.31M</span></td></tr><tr><td class='bn'><a href='#sympy__sympy-24539'>sympy-24539</a></td><td class='bc'><div class='bar ok' style='width:6.9%'></div><span>2.7 min</span></td><td class='bc'><div class='bar cache' style='width:3.3%'></div><div class='bar fresh' style='width:0.1%'></div><span>0.27M</span></td></tr></table></div>
+<div class="card"><h2>How one bug runs</h2><div class="flow">
+<div><b>1 · The bug</b>a real GitHub issue; the repository at the commit before the fix</div>
+<div><b>2 · The agent works</b>Codex asks the model what to do, runs the commands it asks for, repeats</div>
+<div><b>3 · Before and after</b>the difference between the starting code and what the agent left is saved as a patch</div>
+<div><b>4 · Summary</b>the agent says what it changed</div>
+<div><b>5 · The grade</b>a clean pod applies the patch and runs the issue's hidden tests</div></div>
+<h3>Run details</h3><table class="det"><tr><td>Model and endpoint</td><td>ergo at http://ergo-gpu-llm.ergo-demo.svc.cluster.local</td></tr><tr><td>Coding tool</td><td>Codex CLI 0.175.0</td></tr><tr><td>Context / reasoning</td><td>131072 tokens / medium</td></tr><tr><td>Attempts per bug</td><td>up to 1</td></tr><tr><td>Agent&#x27;s network</td><td>locked: the agent pod reaches only what the harness allows; graded in a separate clean pod</td></tr><tr><td>Tasks</td><td>100 from SWE-bench Verified, revision 78f471bf65</td></tr><tr><td>Done rule</td><td>every test that had to start passing passes, and every test that had to keep passing still passes</td></tr></table></div>
+<section class="card" id="astropy__astropy-14096">
+<h2>astropy__astropy-14096 <span class="pill ok">resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">astropy/astropy · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 75 (38 look, 2 edit, 28 run or test, 7 other). Change it left: 1 file, <span class="plus">+19</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 426 of 426.</p>
+<p class="m">Public sources: <a href="https://github.com/astropy/astropy/pull/14096">the issue's fix in astropy/astropy</a> · <a href="https://github.com/astropy/astropy/tree/1a4462d72eb03f30dc83a879b1dd57aac8b2c18b">the code at the starting commit</a> · task <code>astropy__astropy-14096</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="astropy__astropy-7166">
+<h2>astropy__astropy-7166 <span class="pill ok">resolved</span></h2>
+<div class="m">astropy/astropy · &lt;15 min fix · attempt 1 of 1 · 3.2 min ·
+ 0.23M tokens in (95% cached), 7.4k out</div>
+<p>Commands the agent ran: 12 (5 look, 3 edit, 4 run or test). Change it left: 1 file, <span class="plus">+3</span> <span class="minus">−3</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 6 of 6.</p>
+<p class="m">Public sources: <a href="https://github.com/astropy/astropy/pull/7166">the issue's fix in astropy/astropy</a> · <a href="https://github.com/astropy/astropy/tree/26d147868f8a891a6009a25cd6a8576d2e1bd747">the code at the starting commit</a> · task <code>astropy__astropy-7166</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-11163">
+<h2>django__django-11163 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 0.7 min ·
+ 0.10M tokens in (97% cached), 1.3k out</div>
+<p>Commands the agent ran: 8 (5 look, 2 edit, 1 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 141 of 141.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/11163">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/e6588aa4e793b7f56f4cadbfa155b581e0efc59a">the code at the starting commit</a> · task <code>django__django-11163</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-11292">
+<h2>django__django-11292 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 10.3 min ·
+ 1.49M tokens in (97% cached), 23.2k out</div>
+<p>Commands the agent ran: 49 (37 look, 6 edit, 5 run or test, 1 other). Change it left: 3 files, <span class="plus">+19</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 31 of 31.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/11292">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/eb16c7260e573ec513d84cb586d96bdf508f3173">the code at the starting commit</a> · task <code>django__django-11292</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-11815">
+<h2>django__django-11815 <span class="pill bad">not resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 25.5 min ·
+ 1.55M tokens in (94% cached), 61.6k out</div>
+<p>Commands the agent ran: 36 (27 look, 1 edit, 8 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−3</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 1 of 2. Tests that had to keep passing: 44 of 44.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/11815">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/e02f67ef2d03d48128e7a118bf75f0418e24e8ac">the code at the starting commit</a> · task <code>django__django-11815</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-11885">
+<h2>django__django-11885 <span class="pill ok">resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">django/django · 1-4 hours · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 73 (35 look, 10 edit, 28 run or test). Change it left: 1 file, <span class="plus">+18</span> <span class="minus">−7</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 43 of 43.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/11885">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/04ac9b45a34440fa447feb6ae934687aacbfc5f4">the code at the starting commit</a> · task <code>django__django-11885</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-11964">
+<h2>django__django-11964 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 5.0 min ·
+ 0.23M tokens in (88% cached), 12.1k out</div>
+<p>Commands the agent ran: 20 (14 look, 1 edit, 5 run or test). Change it left: 1 file, <span class="plus">+3</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 15 of 15.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/11964">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/fc2b1cc926e34041953738e58fa6ad3053059b22">the code at the starting commit</a> · task <code>django__django-11964</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-11999">
+<h2>django__django-11999 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 18.6 min ·
+ 2.36M tokens in (97% cached), 44.1k out</div>
+<p>Commands the agent ran: 52 (39 look, 4 edit, 9 run or test). Change it left: 1 file, <span class="plus">+10</span> <span class="minus">−2</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 30 of 30.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/11999">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/84633905273fc916e3d17883810d9969c03f73c2">the code at the starting commit</a> · task <code>django__django-11999</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-12050">
+<h2>django__django-12050 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 2.6 min ·
+ 0.29M tokens in (95% cached), 5.9k out</div>
+<p>Commands the agent ran: 16 (9 look, 2 edit, 5 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 10 of 10.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/12050">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/b93a0e34d9b9b99d41103782b7e7aeabf47517e3">the code at the starting commit</a> · task <code>django__django-12050</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-12143">
+<h2>django__django-12143 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 1.9 min ·
+ 0.18M tokens in (96% cached), 4.2k out</div>
+<p>Commands the agent ran: 13 (8 look, 2 edit, 3 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 52 of 52.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/12143">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/5573a54d409bb98b5c5acdb308310bed02d392c2">the code at the starting commit</a> · task <code>django__django-12143</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-12262">
+<h2>django__django-12262 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 4.8 min ·
+ 0.41M tokens in (94% cached), 10.9k out</div>
+<p>Commands the agent ran: 16 (8 look, 5 edit, 3 run or test). Change it left: 1 file, <span class="plus">+6</span> <span class="minus">−6</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 4 of 4. Tests that had to keep passing: 18 of 18.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/12262">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/69331bb851c34f05bc77e9fc24020fe6908b9cd5">the code at the starting commit</a> · task <code>django__django-12262</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-12965">
+<h2>django__django-12965 <span class="pill ok">resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 98 (74 look, 14 edit, 10 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 52 of 52.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/12965">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/437196da9a386bd4cc62b0ce3f2de4aba468613d">the code at the starting commit</a> · task <code>django__django-12965</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13012">
+<h2>django__django-13012 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 4.3 min ·
+ 0.53M tokens in (95% cached), 10.4k out</div>
+<p>Commands the agent ran: 26 (20 look, 3 edit, 3 run or test). Change it left: 1 file, <span class="plus">+3</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 137 of 137.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13012">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/22a59c01c00cf9fbefaee0e8e67fab82bbaf1fd2">the code at the starting commit</a> · task <code>django__django-13012</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13089">
+<h2>django__django-13089 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 1.2 min ·
+ 0.11M tokens in (96% cached), 2.4k out</div>
+<p>Commands the agent ran: 7 (4 look, 2 edit, 1 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−3</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 352 of 352.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13089">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/27c09043da52ca1f02605bf28600bfd5ace95ae4">the code at the starting commit</a> · task <code>django__django-13089</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13128">
+<h2>django__django-13128 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 1-4 hours · attempt 1 of 1 · 13.2 min ·
+ 1.20M tokens in (96% cached), 31.5k out</div>
+<p>Commands the agent ran: 38 (23 look, 7 edit, 8 run or test). Change it left: 1 file, <span class="plus">+13</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 7 of 7. Tests that had to keep passing: 134 of 134.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13128">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/2d67222472f80f251607ae1b720527afceba06ad">the code at the starting commit</a> · task <code>django__django-13128</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13279">
+<h2>django__django-13279 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 4.1 min ·
+ 0.38M tokens in (94% cached), 9.4k out</div>
+<p>Commands the agent ran: 21 (15 look, 2 edit, 4 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 9 of 9. Tests that had to keep passing: 346 of 346.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13279">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/6e9c5ee88fc948e05b4a7d9f82a8861ed2b0343d">the code at the starting commit</a> · task <code>django__django-13279</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13363">
+<h2>django__django-13363 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 2.1 min ·
+ 0.22M tokens in (93% cached), 4.7k out</div>
+<p>Commands the agent ran: 15 (11 look, 2 edit, 2 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−2</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 76 of 76.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13363">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/76e0151ea0e0f56dca66cee846a78b89346d2c4c">the code at the starting commit</a> · task <code>django__django-13363</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13513">
+<h2>django__django-13513 <span class="pill bad">not resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 15.6 min ·
+ 0.70M tokens in (91% cached), 37.8k out</div>
+<p>Commands the agent ran: 29 (20 look, 4 edit, 5 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 83 of 83.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13513">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/6599608c4d0befdcb820ddccce55f183f247ae4f">the code at the starting commit</a> · task <code>django__django-13513</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13568">
+<h2>django__django-13568 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 10.6 min ·
+ 0.64M tokens in (94% cached), 25.4k out</div>
+<p>Commands the agent ran: 27 (20 look, 4 edit, 3 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 13 of 13.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13568">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/ede9fac75807fe5810df66280a60e7068cc97e4a">the code at the starting commit</a> · task <code>django__django-13568</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13569">
+<h2>django__django-13569 <span class="pill ok">resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 38 (26 look, 8 edit, 4 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 66 of 66.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13569">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/257f8495d6c93e30ab0f52af4c488d7344bcf112">the code at the starting commit</a> · task <code>django__django-13569</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13590">
+<h2>django__django-13590 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 3.6 min ·
+ 0.27M tokens in (93% cached), 8.4k out</div>
+<p>Commands the agent ran: 19 (14 look, 1 edit, 4 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 145 of 145.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13590">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/755dbf39fcdc491fe9b588358303e259c7750be4">the code at the starting commit</a> · task <code>django__django-13590</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13837">
+<h2>django__django-13837 <span class="pill bad">not resolved</span></h2>
+<div class="m">django/django · 1-4 hours · attempt 1 of 1 · 19.4 min ·
+ 1.08M tokens in (94% cached), 46.6k out</div>
+<p>Commands the agent ran: 39 (22 look, 8 edit, 9 run or test). Change it left: 1 file, <span class="plus">+23</span> <span class="minus">−6</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 57 of 57.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13837">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/415f50298f97fb17f841a9df38d995ccf347dfcc">the code at the starting commit</a> · task <code>django__django-13837</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-13964">
+<h2>django__django-13964 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 47 (33 look, 5 edit, 8 run or test, 1 other). Change it left: 0 files, <span class="plus">+0</span> <span class="minus">−0</span> lines.</p>
+<p><b class="badt">Not resolved:</b> no patch was produced.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 0 of 0.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/13964">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/f39634ff229887bf7790c069d0c411b38494ca38">the code at the starting commit</a> · task <code>django__django-13964</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-14007">
+<h2>django__django-14007 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 1-4 hours · attempt 1 of 1 · 20.3 min ·
+ 1.84M tokens in (96% cached), 48.4k out</div>
+<p>Commands the agent ran: 54 (37 look, 7 edit, 10 run or test). Change it left: 1 file, <span class="plus">+15</span> <span class="minus">−6</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 12 of 12.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/14007">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/619f26d2895d121854b1bed1b535d42b722e2eba">the code at the starting commit</a> · task <code>django__django-14007</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-14017">
+<h2>django__django-14017 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 26.1 min ·
+ 1.66M tokens in (95% cached), 63.7k out</div>
+<p>Commands the agent ran: 45 (30 look, 3 edit, 12 run or test). Change it left: 1 file, <span class="plus">+3</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 147 of 147.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/14017">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/466920f6d726eee90d5566e0a9948e92b33a122e">the code at the starting commit</a> · task <code>django__django-14017</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-14170">
+<h2>django__django-14170 <span class="pill bad">not resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 3.5 min ·
+ 0.37M tokens in (94% cached), 8.4k out</div>
+<p>Commands the agent ran: 26 (19 look, 4 edit, 3 run or test). Change it left: 1 file, <span class="plus">+0</span> <span class="minus">−6</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 9 tests that had to keep passing now fail.
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 67 of 76.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/14170">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/6efc35b4fe3009666e56a60af0675d7d532bf4ff">the code at the starting commit</a> · task <code>django__django-14170</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-14311">
+<h2>django__django-14311 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 10.0 min ·
+ 0.60M tokens in (93% cached), 23.7k out</div>
+<p>Commands the agent ran: 28 (20 look, 1 edit, 7 run or test). Change it left: 1 file, <span class="plus">+8</span> <span class="minus">−2</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 59 of 59.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/14311">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/5a8e8f80bb82a867eab7e4d9d099f21d0a976d22">the code at the starting commit</a> · task <code>django__django-14311</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-14376">
+<h2>django__django-14376 <span class="pill bad">not resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 1.8 min ·
+ 0.20M tokens in (95% cached), 4.1k out</div>
+<p>Commands the agent ran: 14 (9 look, 3 edit, 2 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−2</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 3 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 3. Tests that had to keep passing: 6 of 6.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/14376">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/d06c5b358149c02a62da8a5469264d05f29ac659">the code at the starting commit</a> · task <code>django__django-14376</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-14434">
+<h2>django__django-14434 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 4.4 min ·
+ 0.44M tokens in (95% cached), 9.6k out</div>
+<p>Commands the agent ran: 25 (14 look, 3 edit, 7 run or test, 1 other). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−4</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 133 of 133.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/14434">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/5e04e84d67da8163f365e9f5fcd169e2630e2873">the code at the starting commit</a> · task <code>django__django-14434</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-14725">
+<h2>django__django-14725 <span class="pill bad">not resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 23.2 min ·
+ 1.07M tokens in (93% cached), 56.2k out</div>
+<p>Commands the agent ran: 18 (9 look, 5 edit, 4 run or test). Change it left: 1 file, <span class="plus">+12</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 2 of 3. Tests that had to keep passing: 64 of 64.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/14725">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/0af9a5fc7d765aa05ea784e2c3237675f3bb4b49">the code at the starting commit</a> · task <code>django__django-14725</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-15252">
+<h2>django__django-15252 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 73 (67 look, 2 edit, 4 run or test). Change it left: 1 file, <span class="plus">+3</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 2 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 2. Tests that had to keep passing: 34 of 34.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/15252">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/361bb8f786f112ee275be136795c0b1ecefff928">the code at the starting commit</a> · task <code>django__django-15252</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-15315">
+<h2>django__django-15315 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 4.4 min ·
+ 0.34M tokens in (88% cached), 10.9k out</div>
+<p>Commands the agent ran: 22 (14 look, 1 edit, 7 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−5</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 33 of 33.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/15315">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/652c68ffeebd510a6f59e1b56b3e007d07683ad8">the code at the starting commit</a> · task <code>django__django-15315</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-15382">
+<h2>django__django-15382 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 25.7 min ·
+ 3.45M tokens in (97% cached), 56.4k out</div>
+<p>Commands the agent ran: 57 (38 look, 13 edit, 6 run or test). Change it left: 3 files, <span class="plus">+23</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 161 of 161.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/15382">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/770d3e6a4ce8e0a91a9e27156036c1985e74d4a3">the code at the starting commit</a> · task <code>django__django-15382</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-15467">
+<h2>django__django-15467 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 9.7 min ·
+ 1.01M tokens in (96% cached), 22.6k out</div>
+<p>Commands the agent ran: 44 (28 look, 5 edit, 11 run or test). Change it left: 1 file, <span class="plus">+3</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 62 of 62.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/15467">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/e0442a628eb480eac6a7888aed5a86f83499e299">the code at the starting commit</a> · task <code>django__django-15467</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-15525">
+<h2>django__django-15525 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 5.2 min ·
+ 0.62M tokens in (95% cached), 12.8k out</div>
+<p>Commands the agent ran: 27 (18 look, 5 edit, 4 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 53 of 53.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/15525">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/fbacaa58ffc5a62456ee68b90efa13957f761ce4">the code at the starting commit</a> · task <code>django__django-15525</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-15851">
+<h2>django__django-15851 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 1.3 min ·
+ 0.16M tokens in (92% cached), 3.1k out</div>
+<p>Commands the agent ran: 14 (11 look, 1 edit, 2 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 8 of 8.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/15851">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/b4817d20b9e55df30be0b1b2ca8c8bb6d61aab07">the code at the starting commit</a> · task <code>django__django-15851</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-16333">
+<h2>django__django-16333 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 3.8 min ·
+ 0.43M tokens in (95% cached), 8.4k out</div>
+<p>Commands the agent ran: 20 (8 look, 5 edit, 7 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 87 of 87.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/16333">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/60a7bd89860e504c0c33b02c78edcac87f6d1b5a">the code at the starting commit</a> · task <code>django__django-16333</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-16429">
+<h2>django__django-16429 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 2.9 min ·
+ 0.16M tokens in (88% cached), 7.0k out</div>
+<p>Commands the agent ran: 13 (7 look, 1 edit, 5 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 4 of 4. Tests that had to keep passing: 21 of 21.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/16429">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/6c86495bcee22eac19d7fb040b2988b830707cbd">the code at the starting commit</a> · task <code>django__django-16429</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-16493">
+<h2>django__django-16493 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 1.8 min ·
+ 0.16M tokens in (94% cached), 4.0k out</div>
+<p>Commands the agent ran: 14 (9 look, 1 edit, 4 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 91 of 91.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/16493">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/e3a4cee081cf60650b8824f0646383b79cb110e7">the code at the starting commit</a> · task <code>django__django-16493</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-16527">
+<h2>django__django-16527 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 2.8 min ·
+ 0.39M tokens in (95% cached), 6.3k out</div>
+<p>Commands the agent ran: 21 (13 look, 4 edit, 4 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 6 of 6.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/16527">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/bd366ca2aeffa869b7dbc0b0aa01caea75e6dc31">the code at the starting commit</a> · task <code>django__django-16527</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-16569">
+<h2>django__django-16569 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 1.4 min ·
+ 0.16M tokens in (96% cached), 3.2k out</div>
+<p>Commands the agent ran: 10 (4 look, 2 edit, 4 run or test). Change it left: 1 file, <span class="plus">+3</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 111 of 111.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/16569">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/278881e37619278789942513916acafaa88d26f3">the code at the starting commit</a> · task <code>django__django-16569</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-16612">
+<h2>django__django-16612 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · 15 min - 1 hour · attempt 1 of 1 · 5.2 min ·
+ 0.61M tokens in (96% cached), 12.1k out</div>
+<p>Commands the agent ran: 25 (11 look, 5 edit, 9 run or test). Change it left: 1 file, <span class="plus">+6</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 335 of 335.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/16612">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/55bcbd8d172b689811fae17cde2f09218dd74e9c">the code at the starting commit</a> · task <code>django__django-16612</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-16631">
+<h2>django__django-16631 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">django/django · 1-4 hours · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 47 (44 look, 2 edit, 1 run or test). Change it left: 2 files, <span class="plus">+20</span> <span class="minus">−3</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 12 of 12.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/16631">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/9b224579875e30203d079cc2fee83b116d98eb78">the code at the starting commit</a> · task <code>django__django-16631</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="django__django-16801">
+<h2>django__django-16801 <span class="pill ok">resolved</span></h2>
+<div class="m">django/django · &lt;15 min fix · attempt 1 of 1 · 2.6 min ·
+ 0.31M tokens in (94% cached), 6.2k out</div>
+<p>Commands the agent ran: 16 (9 look, 1 edit, 6 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 17 of 17.</p>
+<p class="m">Public sources: <a href="https://github.com/django/django/pull/16801">the issue's fix in django/django</a> · <a href="https://github.com/django/django/tree/3b62d8c83e3e48d2ed61cfa32a61c56d9e030293">the code at the starting commit</a> · task <code>django__django-16801</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="matplotlib__matplotlib-20488">
+<h2>matplotlib__matplotlib-20488 <span class="pill ok">resolved</span></h2>
+<div class="m">matplotlib/matplotlib · 15 min - 1 hour · attempt 1 of 1 · 13.6 min ·
+ 1.58M tokens in (96% cached), 31.6k out</div>
+<p>Commands the agent ran: 46 (23 look, 7 edit, 16 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−2</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 111 of 111.</p>
+<p class="m">Public sources: <a href="https://github.com/matplotlib/matplotlib/pull/20488">the issue's fix in matplotlib/matplotlib</a> · <a href="https://github.com/matplotlib/matplotlib/tree/b7ce415c15eb39b026a097a2865da73fbcf15c9c">the code at the starting commit</a> · task <code>matplotlib__matplotlib-20488</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="matplotlib__matplotlib-20826">
+<h2>matplotlib__matplotlib-20826 <span class="pill ok">resolved</span></h2>
+<div class="m">matplotlib/matplotlib · 15 min - 1 hour · attempt 1 of 1 · 7.9 min ·
+ 1.82M tokens in (97% cached), 16.5k out</div>
+<p>Commands the agent ran: 51 (39 look, 1 edit, 11 run or test). Change it left: 1 file, <span class="plus">+7</span> <span class="minus">−2</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 673 of 673.</p>
+<p class="m">Public sources: <a href="https://github.com/matplotlib/matplotlib/pull/20826">the issue's fix in matplotlib/matplotlib</a> · <a href="https://github.com/matplotlib/matplotlib/tree/a0d2e399729d36499a1924e5ca5bc067c8396810">the code at the starting commit</a> · task <code>matplotlib__matplotlib-20826</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="matplotlib__matplotlib-24870">
+<h2>matplotlib__matplotlib-24870 <span class="pill bad">not resolved</span></h2>
+<div class="m">matplotlib/matplotlib · 15 min - 1 hour · attempt 1 of 1 · 27.8 min ·
+ 2.70M tokens in (97% cached), 68.2k out</div>
+<p>Commands the agent ran: 50 (38 look, 3 edit, 9 run or test). Change it left: 1 file, <span class="plus">+7</span> <span class="minus">−0</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 65 of 65.</p>
+<p class="m">Public sources: <a href="https://github.com/matplotlib/matplotlib/pull/24870">the issue's fix in matplotlib/matplotlib</a> · <a href="https://github.com/matplotlib/matplotlib/tree/6091437be9776139d3672cde28a19cbe6c09dcd5">the code at the starting commit</a> · task <code>matplotlib__matplotlib-24870</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="matplotlib__matplotlib-25332">
+<h2>matplotlib__matplotlib-25332 <span class="pill ok">resolved</span></h2>
+<div class="m">matplotlib/matplotlib · &lt;15 min fix · attempt 1 of 1 · 15.3 min ·
+ 1.78M tokens in (97% cached), 36.3k out</div>
+<p>Commands the agent ran: 52 (31 look, 1 edit, 20 run or test). Change it left: 1 file, <span class="plus">+13</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 181 of 181.</p>
+<p class="m">Public sources: <a href="https://github.com/matplotlib/matplotlib/pull/25332">the issue's fix in matplotlib/matplotlib</a> · <a href="https://github.com/matplotlib/matplotlib/tree/66ba515e671638971bd11a34cff12c107a437e0b">the code at the starting commit</a> · task <code>matplotlib__matplotlib-25332</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="matplotlib__matplotlib-25960">
+<h2>matplotlib__matplotlib-25960 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">matplotlib/matplotlib · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 83 (58 look, 3 edit, 22 run or test). Change it left: 1 file, <span class="plus">+17</span> <span class="minus">−9</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 133 of 137.</p>
+<p class="m">Public sources: <a href="https://github.com/matplotlib/matplotlib/pull/25960">the issue's fix in matplotlib/matplotlib</a> · <a href="https://github.com/matplotlib/matplotlib/tree/1d0d255b79e84dfc9f2123c5eb85a842d342f72b">the code at the starting commit</a> · task <code>matplotlib__matplotlib-25960</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="mwaskom__seaborn-3187">
+<h2>mwaskom__seaborn-3187 <span class="pill bad">not resolved</span></h2>
+<div class="m">mwaskom/seaborn · 15 min - 1 hour · attempt 1 of 1 · 23.4 min ·
+ 3.37M tokens in (97% cached), 46.6k out</div>
+<p>Commands the agent ran: 65 (47 look, 2 edit, 16 run or test). Change it left: 2 files, <span class="plus">+6</span> <span class="minus">−0</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 2 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 2. Tests that had to keep passing: 248 of 248.</p>
+<p class="m">Public sources: <a href="https://github.com/mwaskom/seaborn/pull/3187">the issue's fix in mwaskom/seaborn</a> · <a href="https://github.com/mwaskom/seaborn/tree/22cdfb0c93f8ec78492d87edb810f10cb7f57a31">the code at the starting commit</a> · task <code>mwaskom__seaborn-3187</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pydata__xarray-3095">
+<h2>pydata__xarray-3095 <span class="pill ok">resolved</span></h2>
+<div class="m">pydata/xarray · 15 min - 1 hour · attempt 1 of 1 · 3.6 min ·
+ 0.43M tokens in (94% cached), 8.4k out</div>
+<p>Commands the agent ran: 24 (15 look, 1 edit, 8 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 253 of 253.</p>
+<p class="m">Public sources: <a href="https://github.com/pydata/xarray/pull/3095">the issue's fix in pydata/xarray</a> · <a href="https://github.com/pydata/xarray/tree/1757dffac2fa493d7b9a074b84cf8c830a706688">the code at the starting commit</a> · task <code>pydata__xarray-3095</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pydata__xarray-4075">
+<h2>pydata__xarray-4075 <span class="pill ok">resolved</span></h2>
+<div class="m">pydata/xarray · &lt;15 min fix · attempt 1 of 1 · 7.1 min ·
+ 0.48M tokens in (94% cached), 17.2k out</div>
+<p>Commands the agent ran: 22 (9 look, 1 edit, 12 run or test). Change it left: 1 file, <span class="plus">+6</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 958 of 958.</p>
+<p class="m">Public sources: <a href="https://github.com/pydata/xarray/pull/4075">the issue's fix in pydata/xarray</a> · <a href="https://github.com/pydata/xarray/tree/19b088636eb7d3f65ab7a1046ac672e0689371d8">the code at the starting commit</a> · task <code>pydata__xarray-4075</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pydata__xarray-4356">
+<h2>pydata__xarray-4356 <span class="pill ok">resolved</span></h2>
+<div class="m">pydata/xarray · &lt;15 min fix · attempt 1 of 1 · 27.4 min ·
+ 2.81M tokens in (97% cached), 57.5k out</div>
+<p>Commands the agent ran: 53 (19 look, 3 edit, 31 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−7</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 8 of 8. Tests that had to keep passing: 604 of 604.</p>
+<p class="m">Public sources: <a href="https://github.com/pydata/xarray/pull/4356">the issue's fix in pydata/xarray</a> · <a href="https://github.com/pydata/xarray/tree/e05fddea852d08fc0845f954b79deb9e9f9ff883">the code at the starting commit</a> · task <code>pydata__xarray-4356</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pydata__xarray-6721">
+<h2>pydata__xarray-6721 <span class="pill ok">resolved</span></h2>
+<div class="m">pydata/xarray · 15 min - 1 hour · attempt 1 of 1 · 8.7 min ·
+ 1.12M tokens in (94% cached), 20.1k out</div>
+<p>Commands the agent ran: 54 (40 look, 1 edit, 13 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 1405 of 1405.</p>
+<p class="m">Public sources: <a href="https://github.com/pydata/xarray/pull/6721">the issue's fix in pydata/xarray</a> · <a href="https://github.com/pydata/xarray/tree/cc183652bf6e1273e985e1c4b3cba79c896c1193">the code at the starting commit</a> · task <code>pydata__xarray-6721</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pylint-dev__pylint-4661">
+<h2>pylint-dev__pylint-4661 <span class="pill bad">not resolved</span></h2>
+<div class="m">pylint-dev/pylint · 15 min - 1 hour · attempt 1 of 1 · 10.9 min ·
+ 0.41M tokens in (91% cached), 26.6k out</div>
+<p>Commands the agent ran: 18 (12 look, 2 edit, 4 run or test). Change it left: 1 file, <span class="plus">+7</span> <span class="minus">−4</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 0 of 0.</p>
+<p class="m">Public sources: <a href="https://github.com/pylint-dev/pylint/pull/4661">the issue's fix in pylint-dev/pylint</a> · <a href="https://github.com/pylint-dev/pylint/tree/1d1619ef913b99b06647d2030bddff4800abdf63">the code at the starting commit</a> · task <code>pylint-dev__pylint-4661</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pylint-dev__pylint-8898">
+<h2>pylint-dev__pylint-8898 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">pylint-dev/pylint · 1-4 hours · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 49 (28 look, 4 edit, 17 run or test). Change it left: 1 file, <span class="plus">+58</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 18 of 18.</p>
+<p class="m">Public sources: <a href="https://github.com/pylint-dev/pylint/pull/8898">the issue's fix in pylint-dev/pylint</a> · <a href="https://github.com/pylint-dev/pylint/tree/1f8c4d9eb185c16a2c1d881c054f015e1c2eb334">the code at the starting commit</a> · task <code>pylint-dev__pylint-8898</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pytest-dev__pytest-10051">
+<h2>pytest-dev__pytest-10051 <span class="pill ok">resolved</span></h2>
+<div class="m">pytest-dev/pytest · 15 min - 1 hour · attempt 1 of 1 · 7.2 min ·
+ 0.43M tokens in (94% cached), 17.5k out</div>
+<p>Commands the agent ran: 21 (6 look, 4 edit, 11 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 15 of 15.</p>
+<p class="m">Public sources: <a href="https://github.com/pytest-dev/pytest/pull/10051">the issue's fix in pytest-dev/pytest</a> · <a href="https://github.com/pytest-dev/pytest/tree/aa55975c7d3f6c9f6d7f68accc41bb7cadf0eb9a">the code at the starting commit</a> · task <code>pytest-dev__pytest-10051</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pytest-dev__pytest-10081">
+<h2>pytest-dev__pytest-10081 <span class="pill ok">resolved</span></h2>
+<div class="m">pytest-dev/pytest · &lt;15 min fix · attempt 1 of 1 · 4.2 min ·
+ 0.57M tokens in (90% cached), 10.1k out</div>
+<p>Commands the agent ran: 28 (2 look, 2 edit, 24 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 63 of 63.</p>
+<p class="m">Public sources: <a href="https://github.com/pytest-dev/pytest/pull/10081">the issue's fix in pytest-dev/pytest</a> · <a href="https://github.com/pytest-dev/pytest/tree/da9a2b584eb7a6c7e924b2621ed0ddaeca0a7bea">the code at the starting commit</a> · task <code>pytest-dev__pytest-10081</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pytest-dev__pytest-7571">
+<h2>pytest-dev__pytest-7571 <span class="pill ok">resolved</span></h2>
+<div class="m">pytest-dev/pytest · 15 min - 1 hour · attempt 1 of 1 · 5.0 min ·
+ 0.38M tokens in (91% cached), 12.5k out</div>
+<p>Commands the agent ran: 23 (10 look, 4 edit, 9 run or test). Change it left: 1 file, <span class="plus">+6</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 14 of 14.</p>
+<p class="m">Public sources: <a href="https://github.com/pytest-dev/pytest/pull/7571">the issue's fix in pytest-dev/pytest</a> · <a href="https://github.com/pytest-dev/pytest/tree/422685d0bdc110547535036c1ff398b5e1c44145">the code at the starting commit</a> · task <code>pytest-dev__pytest-7571</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="pytest-dev__pytest-8399">
+<h2>pytest-dev__pytest-8399 <span class="pill ok">resolved</span></h2>
+<div class="m">pytest-dev/pytest · 15 min - 1 hour · attempt 1 of 1 · 9.2 min ·
+ 1.43M tokens in (97% cached), 22.3k out</div>
+<p>Commands the agent ran: 41 (12 look, 4 edit, 25 run or test). Change it left: 2 files, <span class="plus">+5</span> <span class="minus">−5</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 59 of 59.</p>
+<p class="m">Public sources: <a href="https://github.com/pytest-dev/pytest/pull/8399">the issue's fix in pytest-dev/pytest</a> · <a href="https://github.com/pytest-dev/pytest/tree/6e7dc8bac831cd8cf7a53b08efa366bd84f0c0fe">the code at the starting commit</a> · task <code>pytest-dev__pytest-8399</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="scikit-learn__scikit-learn-10844">
+<h2>scikit-learn__scikit-learn-10844 <span class="pill ok">resolved</span></h2>
+<div class="m">scikit-learn/scikit-learn · 15 min - 1 hour · attempt 1 of 1 · 11.1 min ·
+ 0.46M tokens in (93% cached), 27.4k out</div>
+<p>Commands the agent ran: 21 (11 look, 1 edit, 9 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 16 of 16.</p>
+<p class="m">Public sources: <a href="https://github.com/scikit-learn/scikit-learn/pull/10844">the issue's fix in scikit-learn/scikit-learn</a> · <a href="https://github.com/scikit-learn/scikit-learn/tree/97523985b39ecde369d83352d7c3baf403b60a22">the code at the starting commit</a> · task <code>scikit-learn__scikit-learn-10844</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="scikit-learn__scikit-learn-12682">
+<h2>scikit-learn__scikit-learn-12682 <span class="pill ok">resolved</span></h2>
+<div class="m">scikit-learn/scikit-learn · 15 min - 1 hour · attempt 1 of 1 · 10.9 min ·
+ 0.94M tokens in (94% cached), 26.8k out</div>
+<p>Commands the agent ran: 45 (30 look, 5 edit, 10 run or test). Change it left: 1 file, <span class="plus">+32</span> <span class="minus">−8</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 66 of 66.</p>
+<p class="m">Public sources: <a href="https://github.com/scikit-learn/scikit-learn/pull/12682">the issue's fix in scikit-learn/scikit-learn</a> · <a href="https://github.com/scikit-learn/scikit-learn/tree/d360ffa7c5896a91ae498b3fb9cf464464ce8f34">the code at the starting commit</a> · task <code>scikit-learn__scikit-learn-12682</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="scikit-learn__scikit-learn-13124">
+<h2>scikit-learn__scikit-learn-13124 <span class="pill ok">resolved</span></h2>
+<div class="m">scikit-learn/scikit-learn · 15 min - 1 hour · attempt 1 of 1 · 6.0 min ·
+ 0.43M tokens in (92% cached), 14.6k out</div>
+<p>Commands the agent ran: 35 (28 look, 1 edit, 6 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 60 of 60.</p>
+<p class="m">Public sources: <a href="https://github.com/scikit-learn/scikit-learn/pull/13124">the issue's fix in scikit-learn/scikit-learn</a> · <a href="https://github.com/scikit-learn/scikit-learn/tree/9f0b959a8c9195d1b6e203f08b698e052b426ca9">the code at the starting commit</a> · task <code>scikit-learn__scikit-learn-13124</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="scikit-learn__scikit-learn-13779">
+<h2>scikit-learn__scikit-learn-13779 <span class="pill ok">resolved</span></h2>
+<div class="m">scikit-learn/scikit-learn · &lt;15 min fix · attempt 1 of 1 · 3.6 min ·
+ 0.23M tokens in (92% cached), 8.9k out</div>
+<p>Commands the agent ran: 19 (14 look, 1 edit, 4 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 18 of 18.</p>
+<p class="m">Public sources: <a href="https://github.com/scikit-learn/scikit-learn/pull/13779">the issue's fix in scikit-learn/scikit-learn</a> · <a href="https://github.com/scikit-learn/scikit-learn/tree/b34751b7ed02b2cfcc36037fb729d4360480a299">the code at the starting commit</a> · task <code>scikit-learn__scikit-learn-13779</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="scikit-learn__scikit-learn-14087">
+<h2>scikit-learn__scikit-learn-14087 <span class="pill ok">resolved</span></h2>
+<div class="m">scikit-learn/scikit-learn · 15 min - 1 hour · attempt 1 of 1 · 6.9 min ·
+ 0.47M tokens in (94% cached), 16.3k out</div>
+<p>Commands the agent ran: 20 (10 look, 2 edit, 8 run or test). Change it left: 1 file, <span class="plus">+6</span> <span class="minus">−2</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 3 of 3. Tests that had to keep passing: 172 of 172.</p>
+<p class="m">Public sources: <a href="https://github.com/scikit-learn/scikit-learn/pull/14087">the issue's fix in scikit-learn/scikit-learn</a> · <a href="https://github.com/scikit-learn/scikit-learn/tree/a5743ed36fbd3fbc8e351bdab16561fbfca7dfa1">the code at the starting commit</a> · task <code>scikit-learn__scikit-learn-14087</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="scikit-learn__scikit-learn-14710">
+<h2>scikit-learn__scikit-learn-14710 <span class="pill ok">resolved</span></h2>
+<div class="m">scikit-learn/scikit-learn · 15 min - 1 hour · attempt 1 of 1 · 2.4 min ·
+ 0.35M tokens in (94% cached), 5.5k out</div>
+<p>Commands the agent ran: 14 (9 look, 1 edit, 4 run or test). Change it left: 1 file, <span class="plus">+7</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 63 of 63.</p>
+<p class="m">Public sources: <a href="https://github.com/scikit-learn/scikit-learn/pull/14710">the issue's fix in scikit-learn/scikit-learn</a> · <a href="https://github.com/scikit-learn/scikit-learn/tree/4b6273b87442a4437d8b3873ea3022ae163f4fdf">the code at the starting commit</a> · task <code>scikit-learn__scikit-learn-14710</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="scikit-learn__scikit-learn-25102">
+<h2>scikit-learn__scikit-learn-25102 <span class="pill ok">resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">scikit-learn/scikit-learn · 1-4 hours · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 68 (40 look, 4 edit, 24 run or test). Change it left: 1 file, <span class="plus">+115</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 59 of 59.</p>
+<p class="m">Public sources: <a href="https://github.com/scikit-learn/scikit-learn/pull/25102">the issue's fix in scikit-learn/scikit-learn</a> · <a href="https://github.com/scikit-learn/scikit-learn/tree/f9a1cf072da9d7375d6c2163f68a6038b13b310f">the code at the starting commit</a> · task <code>scikit-learn__scikit-learn-25102</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="scikit-learn__scikit-learn-25931">
+<h2>scikit-learn__scikit-learn-25931 <span class="pill ok">resolved</span></h2>
+<div class="m">scikit-learn/scikit-learn · 15 min - 1 hour · attempt 1 of 1 · 14.5 min ·
+ 1.01M tokens in (95% cached), 35.4k out</div>
+<p>Commands the agent ran: 37 (23 look, 2 edit, 12 run or test). Change it left: 1 file, <span class="plus">+7</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 21 of 21.</p>
+<p class="m">Public sources: <a href="https://github.com/scikit-learn/scikit-learn/pull/25931">the issue's fix in scikit-learn/scikit-learn</a> · <a href="https://github.com/scikit-learn/scikit-learn/tree/e3d1f9ac39e4bf0f31430e779acc50fb05fe1b64">the code at the starting commit</a> · task <code>scikit-learn__scikit-learn-25931</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sphinx-doc__sphinx-10449">
+<h2>sphinx-doc__sphinx-10449 <span class="pill ok">resolved</span></h2>
+<div class="m">sphinx-doc/sphinx · &lt;15 min fix · attempt 1 of 1 · 12.3 min ·
+ 1.63M tokens in (96% cached), 29.9k out</div>
+<p>Commands the agent ran: 53 (42 look, 4 edit, 7 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 30 of 30.</p>
+<p class="m">Public sources: <a href="https://github.com/sphinx-doc/sphinx/pull/10449">the issue's fix in sphinx-doc/sphinx</a> · <a href="https://github.com/sphinx-doc/sphinx/tree/36367765fe780f962bba861bf368a765380bbc68">the code at the starting commit</a> · task <code>sphinx-doc__sphinx-10449</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sphinx-doc__sphinx-7985">
+<h2>sphinx-doc__sphinx-7985 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span> <span class="pill warn">tests need an outside website</span></h2>
+<div class="m">sphinx-doc/sphinx · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 51 (30 look, 8 edit, 13 run or test). Change it left: 1 file, <span class="plus">+31</span> <span class="minus">−2</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 2 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 2. Tests that had to keep passing: 3 of 3.</p>
+<p class="m">Public sources: <a href="https://github.com/sphinx-doc/sphinx/pull/7985">the issue's fix in sphinx-doc/sphinx</a> · <a href="https://github.com/sphinx-doc/sphinx/tree/f30284ef926ebaf04b176f21b421e2dffc679792">the code at the starting commit</a> · task <code>sphinx-doc__sphinx-7985</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sphinx-doc__sphinx-8056">
+<h2>sphinx-doc__sphinx-8056 <span class="pill bad">not resolved</span></h2>
+<div class="m">sphinx-doc/sphinx · 15 min - 1 hour · attempt 1 of 1 · 18.9 min ·
+ 2.53M tokens in (96% cached), 45.4k out</div>
+<p>Commands the agent ran: 75 (58 look, 4 edit, 13 run or test). Change it left: 1 file, <span class="plus">+7</span> <span class="minus">−3</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 40 of 40.</p>
+<p class="m">Public sources: <a href="https://github.com/sphinx-doc/sphinx/pull/8056">the issue's fix in sphinx-doc/sphinx</a> · <a href="https://github.com/sphinx-doc/sphinx/tree/e188d56ed1248dead58f3f8018c0e9a3f99193f7">the code at the starting commit</a> · task <code>sphinx-doc__sphinx-8056</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sphinx-doc__sphinx-8120">
+<h2>sphinx-doc__sphinx-8120 <span class="pill ok">resolved</span></h2>
+<div class="m">sphinx-doc/sphinx · 15 min - 1 hour · attempt 1 of 1 · 5.0 min ·
+ 0.72M tokens in (95% cached), 11.7k out</div>
+<p>Commands the agent ran: 31 (23 look, 3 edit, 5 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 44 of 44.</p>
+<p class="m">Public sources: <a href="https://github.com/sphinx-doc/sphinx/pull/8120">the issue's fix in sphinx-doc/sphinx</a> · <a href="https://github.com/sphinx-doc/sphinx/tree/795747bdb6b8fb7d717d5bbfc2c3316869e66a73">the code at the starting commit</a> · task <code>sphinx-doc__sphinx-8120</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sphinx-doc__sphinx-8551">
+<h2>sphinx-doc__sphinx-8551 <span class="pill ok">resolved</span></h2>
+<div class="m">sphinx-doc/sphinx · 15 min - 1 hour · attempt 1 of 1 · 6.6 min ·
+ 1.46M tokens in (97% cached), 15.2k out</div>
+<p>Commands the agent ran: 47 (30 look, 5 edit, 12 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 32 of 32.</p>
+<p class="m">Public sources: <a href="https://github.com/sphinx-doc/sphinx/pull/8551">the issue's fix in sphinx-doc/sphinx</a> · <a href="https://github.com/sphinx-doc/sphinx/tree/57ed10c68057c96491acbd3e62254ccfaf9e3861">the code at the starting commit</a> · task <code>sphinx-doc__sphinx-8551</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sphinx-doc__sphinx-8595">
+<h2>sphinx-doc__sphinx-8595 <span class="pill ok">resolved</span></h2>
+<div class="m">sphinx-doc/sphinx · &lt;15 min fix · attempt 1 of 1 · 2.6 min ·
+ 0.33M tokens in (91% cached), 6.3k out</div>
+<p>Commands the agent ran: 22 (16 look, 4 edit, 2 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 0 of 0.</p>
+<p class="m">Public sources: <a href="https://github.com/sphinx-doc/sphinx/pull/8595">the issue's fix in sphinx-doc/sphinx</a> · <a href="https://github.com/sphinx-doc/sphinx/tree/b19bce971e82f2497d67fdacdeca8db08ae0ba56">the code at the starting commit</a> · task <code>sphinx-doc__sphinx-8595</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sphinx-doc__sphinx-8721">
+<h2>sphinx-doc__sphinx-8721 <span class="pill ok">resolved</span></h2>
+<div class="m">sphinx-doc/sphinx · &lt;15 min fix · attempt 1 of 1 · 6.1 min ·
+ 0.73M tokens in (96% cached), 14.4k out</div>
+<p>Commands the agent ran: 26 (16 look, 2 edit, 8 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 3 of 3.</p>
+<p class="m">Public sources: <a href="https://github.com/sphinx-doc/sphinx/pull/8721">the issue's fix in sphinx-doc/sphinx</a> · <a href="https://github.com/sphinx-doc/sphinx/tree/82ef497a8c88f0f6e50d84520e7276bfbf65025d">the code at the starting commit</a> · task <code>sphinx-doc__sphinx-8721</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-13091">
+<h2>sympy__sympy-13091 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 77 (54 look, 10 edit, 13 run or test). Change it left: 1 file, <span class="plus">+11</span> <span class="minus">−0</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 2 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 2. Tests that had to keep passing: 89 of 89.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/13091">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/d1320814eda6549996190618a21eaf212cfd4d1e">the code at the starting commit</a> · task <code>sympy__sympy-13091</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-13372">
+<h2>sympy__sympy-13372 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · &lt;15 min fix · attempt 1 of 1 · 3.0 min ·
+ 0.23M tokens in (94% cached), 7.0k out</div>
+<p>Commands the agent ran: 16 (7 look, 1 edit, 8 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 44 of 44.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/13372">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/30379ea6e225e37833a764ac2da7b7fadf5fe374">the code at the starting commit</a> · task <code>sympy__sympy-13372</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-13757">
+<h2>sympy__sympy-13757 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 7.0 min ·
+ 0.93M tokens in (97% cached), 14.8k out</div>
+<p>Commands the agent ran: 40 (16 look, 11 edit, 13 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 166 of 166.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/13757">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/a5e6a101869e027e7930e694f8b1cfb082603453">the code at the starting commit</a> · task <code>sympy__sympy-13757</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-13852">
+<h2>sympy__sympy-13852 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 1-4 hours · attempt 1 of 1 · 8.5 min ·
+ 0.91M tokens in (96% cached), 20.3k out</div>
+<p>Commands the agent ran: 26 (8 look, 6 edit, 12 run or test). Change it left: 1 file, <span class="plus">+9</span> <span class="minus">−4</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 4 of 4.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/13852">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/c935e1d106743efd5bf0705fbeedbd18fadff4dc">the code at the starting commit</a> · task <code>sympy__sympy-13852</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-13878">
+<h2>sympy__sympy-13878 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · &gt;4 hours · attempt 1 of 1 · 29.4 min ·
+ 6.26M tokens in (96% cached), 63.9k out</div>
+<p>Commands the agent ran: 66 (30 look, 15 edit, 21 run or test). Change it left: 1 file, <span class="plus">+81</span> <span class="minus">−3</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 19 of 19.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/13878">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/7b127bdf71a36d85216315f80c1b54d22b060818">the code at the starting commit</a> · task <code>sympy__sympy-13878</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-14711">
+<h2>sympy__sympy-14711 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · &lt;15 min fix · attempt 1 of 1 · 2.0 min ·
+ 0.26M tokens in (96% cached), 4.6k out</div>
+<p>Commands the agent ran: 17 (7 look, 2 edit, 8 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 2 of 2.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/14711">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/c6753448b5c34f95e250105d76709fe4d349ca1f">the code at the starting commit</a> · task <code>sympy__sympy-14711</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-15349">
+<h2>sympy__sympy-15349 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 2.4 min ·
+ 0.19M tokens in (95% cached), 5.7k out</div>
+<p>Commands the agent ran: 15 (6 look, 1 edit, 8 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 3 of 3.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/15349">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/768da1c6f6ec907524b8ebbf6bf818c92b56101b">the code at the starting commit</a> · task <code>sympy__sympy-15349</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-15599">
+<h2>sympy__sympy-15599 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 14.5 min ·
+ 0.97M tokens in (93% cached), 34.5k out</div>
+<p>Commands the agent ran: 31 (8 look, 5 edit, 18 run or test). Change it left: 1 file, <span class="plus">+8</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 80 of 80.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/15599">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/5e17a90c19f7eecfa10c1ab872648ae7e2131323">the code at the starting commit</a> · task <code>sympy__sympy-15599</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-16450">
+<h2>sympy__sympy-16450 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · &lt;15 min fix · attempt 1 of 1 · 24.7 min ·
+ 2.80M tokens in (97% cached), 47.3k out</div>
+<p>Commands the agent ran: 48 (20 look, 2 edit, 26 run or test). Change it left: 1 file, <span class="plus">+17</span> <span class="minus">−2</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 38 of 38.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/16450">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/aefdd023dc4f73c441953ed51f5f05a076f0862f">the code at the starting commit</a> · task <code>sympy__sympy-16450</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-16597">
+<h2>sympy__sympy-16597 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">sympy/sympy · 1-4 hours · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 66 (53 look, 2 edit, 11 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−0</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 3 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 3. Tests that had to keep passing: 74 of 74.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/16597">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/6fd65310fa3167b9626c38a5487e171ca407d988">the code at the starting commit</a> · task <code>sympy__sympy-16597</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-16792">
+<h2>sympy__sympy-16792 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 6.0 min ·
+ 1.40M tokens in (97% cached), 13.9k out</div>
+<p>Commands the agent ran: 43 (26 look, 2 edit, 15 run or test). Change it left: 1 file, <span class="plus">+8</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 54 of 54.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/16792">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/09786a173e7a0a488f46dd6000177c23e5d24eed">the code at the starting commit</a> · task <code>sympy__sympy-16792</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-17318">
+<h2>sympy__sympy-17318 <span class="pill bad">not resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 26.2 min ·
+ 2.87M tokens in (96% cached), 60.8k out</div>
+<p>Commands the agent ran: 56 (24 look, 2 edit, 30 run or test). Change it left: 2 files, <span class="plus">+3</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 10 of 10.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/17318">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/d4e0231b08147337745dcf601e62de7eefe2fb2d">the code at the starting commit</a> · task <code>sympy__sympy-17318</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-17630">
+<h2>sympy__sympy-17630 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 1-4 hours · attempt 1 of 1 · 17.9 min ·
+ 3.22M tokens in (98% cached), 40.9k out</div>
+<p>Commands the agent ran: 74 (34 look, 1 edit, 39 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 19 of 19.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/17630">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/58e78209c8577b9890e957b624466e5beed7eb08">the code at the starting commit</a> · task <code>sympy__sympy-17630</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-19637">
+<h2>sympy__sympy-19637 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · &lt;15 min fix · attempt 1 of 1 · 1.6 min ·
+ 0.16M tokens in (96% cached), 3.5k out</div>
+<p>Commands the agent ran: 11 (3 look, 1 edit, 7 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 40 of 40.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/19637">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/63f8f465d48559fecb4e4bf3c48b75bf15a3e0ef">the code at the starting commit</a> · task <code>sympy__sympy-19637</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-19954">
+<h2>sympy__sympy-19954 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · &lt;15 min fix · attempt 1 of 1 · 3.0 min ·
+ 0.32M tokens in (96% cached), 6.2k out</div>
+<p>Commands the agent ran: 15 (6 look, 1 edit, 8 run or test). Change it left: 1 file, <span class="plus">+4</span> <span class="minus">−4</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 56 of 56.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/19954">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/6f54459aa0248bf1467ad12ee6333d8bc924a642">the code at the starting commit</a> · task <code>sympy__sympy-19954</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-20154">
+<h2>sympy__sympy-20154 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 1.9 min ·
+ 0.17M tokens in (94% cached), 4.0k out</div>
+<p>Commands the agent ran: 13 (5 look, 2 edit, 6 run or test). Change it left: 1 file, <span class="plus">+5</span> <span class="minus">−15</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 2 of 2. Tests that had to keep passing: 40 of 40.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/20154">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/bdb49c4abfb35554a3c8ce761696ffff3bb837fe">the code at the starting commit</a> · task <code>sympy__sympy-20154</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-20438">
+<h2>sympy__sympy-20438 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 93 (63 look, 3 edit, 27 run or test). Change it left: 3 files, <span class="plus">+26</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 2 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 2. Tests that had to keep passing: 93 of 93.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/20438">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/33b47e4bd60e2302e42616141e76285038b724d6">the code at the starting commit</a> · task <code>sympy__sympy-20438</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-20916">
+<h2>sympy__sympy-20916 <span class="pill bad">not resolved</span></h2>
+<div class="m">sympy/sympy · &lt;15 min fix · attempt 1 of 1 · 5.7 min ·
+ 0.43M tokens in (94% cached), 13.3k out</div>
+<p>Commands the agent ran: 23 (12 look, 1 edit, 10 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 1. Tests that had to keep passing: 1 of 1.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/20916">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/82298df6a51491bfaad0c6d1980e7e3ca808ae93">the code at the starting commit</a> · task <code>sympy__sympy-20916</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-21930">
+<h2>sympy__sympy-21930 <span class="pill bad">not resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 55 (32 look, 1 edit, 22 run or test). Change it left: 1 file, <span class="plus">+8</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 6 of the tests that had to start passing still fail.
+ Tests that had to start passing: 0 of 6. Tests that had to keep passing: 45 of 45.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/21930">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/de446c6d85f633271dfec1452f6f28ea783e293f">the code at the starting commit</a> · task <code>sympy__sympy-21930</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-22080">
+<h2>sympy__sympy-22080 <span class="pill bad">not resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 23.5 min ·
+ 3.52M tokens in (94% cached), 65.5k out</div>
+<p>Commands the agent ran: 78 (53 look, 3 edit, 21 run or test, 1 other). Change it left: 1 file, <span class="plus">+16</span> <span class="minus">−1</span> lines.</p>
+<p><b class="badt">Not resolved:</b> 1 of the tests that had to start passing still fail.
+ Tests that had to start passing: 2 of 3. Tests that had to keep passing: 91 of 91.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/22080">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/3f8c8c2377cb8e0daaf8073e8d03ac7d87580813">the code at the starting commit</a> · task <code>sympy__sympy-22080</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-22456">
+<h2>sympy__sympy-22456 <span class="pill ok">resolved</span> <span class="pill warn">stopped at the time limit</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 30.0 min ·
+ tokens not recorded</div>
+<p>Commands the agent ran: 92 (70 look, 1 edit, 21 run or test). Change it left: 1 file, <span class="plus">+8</span> <span class="minus">−0</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 29 of 29.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/22456">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/a3475b3f9ac662cd425157dd3bdb93ad7111c090">the code at the starting commit</a> · task <code>sympy__sympy-22456</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-23534">
+<h2>sympy__sympy-23534 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · &lt;15 min fix · attempt 1 of 1 · 2.0 min ·
+ 0.38M tokens in (96% cached), 4.7k out</div>
+<p>Commands the agent ran: 17 (6 look, 2 edit, 9 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 11 of 11.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/23534">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/832c24fec1046eaa544a4cab4c69e3af3e651759">the code at the starting commit</a> · task <code>sympy__sympy-23534</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-24213">
+<h2>sympy__sympy-24213 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 3.2 min ·
+ 0.40M tokens in (94% cached), 7.9k out</div>
+<p>Commands the agent ran: 23 (13 look, 2 edit, 8 run or test). Change it left: 1 file, <span class="plus">+2</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 31 of 31.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/24213">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/e8c22f6eac7314be8d92590bfff92ced79ee03e2">the code at the starting commit</a> · task <code>sympy__sympy-24213</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-24443">
+<h2>sympy__sympy-24443 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · 15 min - 1 hour · attempt 1 of 1 · 12.2 min ·
+ 1.31M tokens in (96% cached), 31.1k out</div>
+<p>Commands the agent ran: 40 (20 look, 2 edit, 18 run or test). Change it left: 1 file, <span class="plus">+16</span> <span class="minus">−33</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 1 of 1.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/24443">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/809c53c077485ca48a206cee78340389cb83b7f1">the code at the starting commit</a> · task <code>sympy__sympy-24443</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section><section class="card" id="sympy__sympy-24539">
+<h2>sympy__sympy-24539 <span class="pill ok">resolved</span></h2>
+<div class="m">sympy/sympy · &lt;15 min fix · attempt 1 of 1 · 2.7 min ·
+ 0.27M tokens in (96% cached), 4.7k out</div>
+<p>Commands the agent ran: 17 (9 look, 1 edit, 7 run or test). Change it left: 1 file, <span class="plus">+1</span> <span class="minus">−1</span> lines.</p>
+<p><b class="okt">Resolved.</b>
+ Tests that had to start passing: 1 of 1. Tests that had to keep passing: 62 of 62.</p>
+<p class="m">Public sources: <a href="https://github.com/sympy/sympy/pull/24539">the issue's fix in sympy/sympy</a> · <a href="https://github.com/sympy/sympy/tree/193e3825645d93c73e31cdceb6d742cc6919624d">the code at the starting commit</a> · task <code>sympy__sympy-24539</code> in <a href="https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified">SWE-bench Verified</a></p>
+</section>
+<p class="m">This summary leaves out the issue text, the agent's commands and words, the code changes and the test names, because they belong to the projects under test. Each bug links to its public sources. Run scripts/coding_agent_report.py without --summary-only to build the full report on your own machine.</p>
+</body></html>

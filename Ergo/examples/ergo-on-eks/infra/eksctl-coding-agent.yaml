@@ -1,0 +1,32 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# S12 coding-agent harness: extra pieces added to the slim-demo cluster. Rendered by scripts/coding-agent-infra.sh with envsubst
+# (variables from config.env). Same metadata as infra/eksctl-cluster.yaml, so eksctl adds to the existing cluster.
+#  - "sandbox" node group: runs one SWE-bench task container per Job. Tainted so nothing else lands there.
+#  - EKS Pod Identity agent add-on (used by the GPU node group's weights-read identity).
+# Remove with: scripts/coding-agent-infra.sh down
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: ${CLUSTER_NAME}
+  region: ${AWS_REGION}
+  version: "${K8S_VERSION}"
+  tags:
+    project: ergo-on-eks
+    purpose: s12-coding-agent
+addons:
+  - name: eks-pod-identity-agent
+managedNodeGroups:
+  - name: sandbox
+    instanceType: ${S12_SANDBOX_INSTANCE_TYPE}
+    desiredCapacity: ${S12_SANDBOX_COUNT}
+    minSize: ${S12_SANDBOX_COUNT}
+    maxSize: ${S12_SANDBOX_COUNT}
+    volumeSize: 200            # SWE-bench task images are 1 to 3 GB each; several are cached per node
+    volumeType: gp3
+    volumeEncrypted: true
+    privateNetworking: true
+    disablePodIMDS: true       # the agent runs arbitrary commands: pods must not reach the node's IAM credentials
+    labels: { workload: s12-sandbox }
+    taints:
+      - { key: s12-sandbox, value: "true", effect: NoSchedule }

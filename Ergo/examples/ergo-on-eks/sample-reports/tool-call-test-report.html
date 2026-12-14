@@ -1,0 +1,31 @@
+<!doctype html>
+<!--
+  HOW TO VIEW THIS PAGE
+  GitHub and GitLab show an .html file as source code, which is what you are reading now. To see the page itself:
+
+    1. Download this file and open it in your browser.
+       On GitHub use the "Download raw file" button above the code. On GitLab use the download icon.
+
+    2. Or clone the repository and open the file from your clone:
+         macOS:    open sample-reports/tool-call-test-report.html
+         Linux:    xdg-open sample-reports/tool-call-test-report.html
+         Windows:  start sample-reports\tool-call-test-report.html
+
+    3. Or drag the downloaded file into a browser window, or press Ctrl+O (Cmd+O on a Mac) in the browser and choose it.
+
+  The page is one self-contained file. It needs no web server and loads nothing from the internet.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>High-volume tool calls: 1,640 calls at 1, 8 and 32 parallel tasks</title><style>
+body{font:14px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;margin:24px auto;max-width:1100px;padding:0 16px;color:#1f2937;background:#f8fafc}
+h1{font-size:22px;margin:0 0 4px} .m{color:#6b7280;font-size:12.5px} .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 18px;margin:14px 0}
+table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #f1f5f9;font-size:13px} th{color:#6b7280;font-size:12px}
+.pill{display:inline-block;padding:2px 12px;border-radius:10px;font-weight:700} .PASS{background:#dcfce7;color:#166534} .FAIL{background:#fee2e2;color:#991b1b}
+.bc{white-space:nowrap} .bar{display:inline-block;height:12px;border-radius:3px;background:#22c55e;vertical-align:middle} .bar.b2{background:#60a5fa;border-radius:3px 0 0 3px} .bar.b3{background:#1d4ed8;border-radius:0 3px 3px 0}
+</style></head><body><h1>S9: high-volume tool calls (A2A fan-out) <span class="pill FAIL">FAIL</span></h1>
+<div class="m">Ergo on p6-b200.48xlarge (vLLM direct, Marlin, TP8 EP8) · run 20261213T050937Z · endpoint http://127.0.0.1:18009 · model ergo</div>
+<div class="card"><b>1630 of 1640 tool calls were valid.</b> Invalid calls: wrong order_id: 1; no tool call: 9.<br>
+<span class="m">Each task is one conversation of 40 items. Each item needs exactly one tool call out of 5 tools; the driver checks the tool, the JSON,
+the required arguments, ids and allowed values, returns a canned result and gives the next item. Covers &#x27;zero malformed tool calls&#x27; and &#x27;every fan-out finished&#x27;; no targets are set yet for calls per second and p99.</span></div>
+<div class="card"><table><tr><th>Load</th><th>Throughput</th><th>Latency per call (light: median, dark: up to p99)</th></tr><tr><td>1 tasks</td><td class='bc'><div class='bar' style='width:4.3%'></div> 0.4 calls/s</td><td class='bc'><div class='bar b2' style='width:19.8%'></div><div class='bar b3' style='width:14.7%'></div> p50 2.22 s · p99 3.87 s</td></tr><tr><td>8 tasks</td><td class='bc'><div class='bar' style='width:25.1%'></div> 2.5 calls/s</td><td class='bc'><div class='bar b2' style='width:27.2%'></div><div class='bar b3' style='width:16.8%'></div> p50 3.05 s · p99 4.94 s</td></tr><tr><td>32 tasks</td><td class='bc'><div class='bar' style='width:70.0%'></div> 7.0 calls/s</td><td class='bc'><div class='bar b2' style='width:38.4%'></div><div class='bar b3' style='width:31.6%'></div> p50 4.31 s · p99 7.86 s</td></tr></table></div>
+<div class="card"><table><tr><th>Tasks at once</th><th>Calls</th><th>Valid</th><th>Calls/s</th><th>Latency p50 / p90 / p99 (s)</th><th>One fan-out of 40: median / slowest (s)</th><th>Output tokens/s</th><th>Input tokens (cached)</th><th>Waiting queue, max</th><th>$ per 1,000 calls</th></tr><tr><td>1</td><td>40</td><td>40 of 40</td><td>0.4</td><td>2.22 / 3.45 / 3.87</td><td>93 / 93</td><td>53</td><td>81,262 (0)</td><td>0</td><td>73.57</td></tr><tr><td>8</td><td>320</td><td>319 of 320</td><td>2.5</td><td>3.05 / 4.15 / 4.94</td><td>120 / 127</td><td>313</td><td>659,691 (0)</td><td>1</td><td>12.59</td></tr><tr><td>32</td><td>1280</td><td>1271 of 1280</td><td>7.0</td><td>4.31 / 6.01 / 7.86</td><td>169 / 183</td><td>875</td><td>2,627,537 (0)</td><td>3</td><td>4.54</td></tr></table></div>
+</body></html>

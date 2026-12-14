@@ -1,0 +1,27 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# The 24 SWE-bench Verified tasks used in the reference run. One instance id per line.
+django__django-13406
+django__django-16116
+django__django-13741
+django__django-13925
+django__django-13810
+sympy__sympy-19495
+sympy__sympy-21847
+sympy__sympy-22914
+sympy__sympy-13551
+pytest-dev__pytest-6202
+pytest-dev__pytest-7521
+pytest-dev__pytest-7490
+psf__requests-1766
+psf__requests-2317
+pallets__flask-5014
+scikit-learn__scikit-learn-14141
+scikit-learn__scikit-learn-26194
+sphinx-doc__sphinx-8459
+sphinx-doc__sphinx-9602
+pydata__xarray-4094
+pydata__xarray-4966
+pylint-dev__pylint-4970
+matplotlib__matplotlib-25479
+astropy__astropy-14309

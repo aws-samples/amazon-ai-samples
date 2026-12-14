@@ -1,0 +1,48 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# Slim demo cluster. Rendered by scripts/deploy.sh with envsubst (variables come from config.env).
+#  - nodes in private subnets, one NAT gateway for egress. This also works in accounts with VPC Block Public Access
+#    (block-ingress), which drops direct internet-gateway traffic for instances but allows NAT gateway traffic.
+#  - one small managed CPU node group
+#  - accelerator node group is OFF by default (commented stanza below)
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: ${CLUSTER_NAME}
+  region: ${AWS_REGION}
+  version: "${K8S_VERSION}"
+  tags:
+    project: ergo-on-eks
+    purpose: slim-demo
+vpc:
+  nat:
+    gateway: Single
+  clusterEndpoints:
+    publicAccess: true
+    privateAccess: false
+managedNodeGroups:
+  - name: cpu
+    instanceType: ${NODE_INSTANCE_TYPE}
+    desiredCapacity: ${NODE_COUNT}
+    minSize: ${NODE_COUNT}
+    maxSize: ${NODE_COUNT}
+    volumeSize: 40
+    volumeType: gp3
+    privateNetworking: true    # private subnets; egress (image pulls, weights) goes through the NAT gateway
+    labels: { workload: cpu-standin }
+  # --- Accelerator node group: OFF by default. Uncomment ONLY when you have a capacity block. ---
+  # Example: p5en.48xlarge (8x H200) with the NVIDIA device plugin is the path to real Ergo (CUDA vLLM, MXFP4).
+  # trn2.48xlarge is NOT supported for Ergo yet (not on the vLLM-Neuron supported list).
+  # Capacity blocks are a separate purchase
+  # and are region/AZ specific. NOTE: the tested path does not use this stanza. The GPU node group is created by
+  # scripts/gpu-nodegroup.sh from infra/eksctl-gpu.yaml (cookbook chapter 5); p5en below is an example and was not run.
+  # - name: accel
+  #   instanceType: p5en.48xlarge
+  #   desiredCapacity: 1
+  #   minSize: 0
+  #   maxSize: 1
+  #   availabilityZones: ["us-west-2a"]  # must match the capacity block AZ
+  #   volumeSize: 500
+  #   labels: { workload: accelerator }
+  #   taints:
+  #     - { key: accelerator, value: "true", effect: NoSchedule }

@@ -1,0 +1,40 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# Jaeger all-in-one: trace store and UI for the demo. Traces are kept in memory (lost on restart).
+# ClusterIP only. The UI has no login, so it is reached through `kubectl port-forward` on localhost and nothing else.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: jaeger, namespace: observability, labels: { app: jaeger } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: jaeger } }
+  template:
+    metadata: { labels: { app: jaeger } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      nodeSelector: { workload: observability }
+      tolerations: [ { key: observability, operator: Exists, effect: NoSchedule } ]
+      containers:
+        - name: jaeger
+          image: quay.io/jaegertracing/all-in-one:1.76.0
+          args: ["--memory.max-traces=100000"]
+          env: [ { name: COLLECTOR_OTLP_ENABLED, value: "true" } ]
+          ports:
+            - { name: ui, containerPort: 16686 }
+            - { name: otlp-grpc, containerPort: 4317 }
+          readinessProbe: { httpGet: { path: /, port: 14269 } }
+          resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 2Gi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true, runAsUser: 10001, capabilities: { drop: ["ALL"] } }
+          volumeMounts: [ { name: tmp, mountPath: /tmp } ]
+      volumes: [ { name: tmp, emptyDir: {} } ]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: jaeger, namespace: observability, labels: { app: jaeger } }
+spec:
+  type: ClusterIP
+  selector: { app: jaeger }
+  ports:
+    - { name: ui, port: 16686, targetPort: 16686 }
+    - { name: otlp-grpc, port: 4317, targetPort: 4317 }

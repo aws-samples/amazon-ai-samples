@@ -1,0 +1,18 @@
+{
+ "_note": "Fields this harness changes in the Codex model entry it starts from (see codex_model_catalog() in run_agent_test.py). The runner sets slug, display_name and both context windows itself.",
+ "overrides": {
+  "prefer_websockets": false,
+  "web_search_tool_type": "text",
+  "input_modalities": [
+   "text"
+  ],
+  "supports_image_detail_original": false,
+  "description": "Model under test in the coding-agent harness.",
+  "upgrade": null,
+  "priority": 1,
+  "available_in_plans": null,
+  "supports_search_tool": false,
+  "service_tiers": [],
+  "additional_speed_tiers": []
+ }
+}

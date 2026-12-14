@@ -1,0 +1,138 @@
+<!doctype html>
+<!--
+  HOW TO VIEW THIS PAGE
+  GitHub and GitLab show an .html file as source code, which is what you are reading now. To see the page itself:
+
+    1. Download this file and open it in your browser.
+       On GitHub use the "Download raw file" button above the code. On GitLab use the download icon.
+
+    2. Or clone the repository and open the file from your clone:
+         macOS:    open sample-reports/long-prompt-latency-report.html
+         Linux:    xdg-open sample-reports/long-prompt-latency-report.html
+         Windows:  start sample-reports\long-prompt-latency-report.html
+
+    3. Or drag the downloaded file into a browser window, or press Ctrl+O (Cmd+O on a Mac) in the browser and choose it.
+
+  The page is one self-contained file. It needs no web server and loads nothing from the internet.
+-->
+<html lang=en><meta charset=utf-8><title>Long prompts: time to first token from 1,000 to 115,000 prompt tokens</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:2em auto;padding:0 1em;color:#1c1c1c}
+h1,h2,h3{line-height:1.2}h2{border-bottom:1px solid #ddd;padding-bottom:.2em;margin-top:2em}
+table{border-collapse:collapse;margin:1em 0;font-size:13px;display:block;overflow-x:auto}
+td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f2f2f2}
+code,pre{background:#f5f5f5;font-size:13px}pre{padding:.7em;overflow-x:auto}code{padding:0 3px}
+blockquote{border-left:4px solid #c9a227;background:#fff8e1;margin:1em 0;padding:.4em 1em}
+.box{border:2px solid #1f77b4;background:#eef5fb;padding:.6em 1.2em;border-radius:6px;margin:1em 0}
+.pass{background:#d9f2d9;font-weight:600}.warn{background:#fff0c2;font-weight:600}.fail{background:#f8d0d0;font-weight:600}.skip{background:#eee;color:#555}
+figure{margin:1em 0}details{margin:.5em 0}summary{cursor:pointer}</style><body>
+<h1>Long prompts: time to first token from 1,000 to 115,000 prompt tokens</h1>
+<blockquote>Ergo on p6-b200.48xlarge (vLLM, Marlin, TP8 EP8), context ladder</blockquote>
+<p>Run 2026-12-13 00:32:33 to 2026-12-13 00:34:55 UTC; runner v2.0; model <code>ergo</code>; node <code>p6-b200.48xlarge</code>.</p>
+<div class=box><strong>Findings</strong><ul><li>Time to first token grows with prompt size (context ladder): 3.75 s at 1063 tokens, 11.24 s at 112827 tokens, about 67 ms per 1,000 tokens.</li></ul></div>
+<h2>Summary</h2>
+<p>Verdicts: 1 PASS, 17 SKIPPED. Rules and thresholds are in <code>bench/report-config.json</code>. The Ergo column is for the real Ergo run to fill.</p>
+<table><tr><th>#</th><th>Scenario</th><th>Tier</th><th>Verdict</th><th>Status</th><th>Stand-in result</th><th>Ergo result / target</th><th>Notes</th></tr>
+<tr><td class=''>S1</td><td class=''>Pod boot / cold start</td><td class=''>moderate</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S2</td><td class=''>Chat + streaming</td><td class=''>cheap</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S3</td><td class=''>Reasoning parser</td><td class=''>cheap</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S4</td><td class=''>Single tool call</td><td class=''>cheap</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S5</td><td class=''>Streaming tool call</td><td class=''>cheap</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S6</td><td class=''>Concurrency sweep</td><td class=''>moderate</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S7</td><td class=''>Context ladder</td><td class=''>expensive</td><td class='pass'>PASS (speed: no target set)</td><td class=''>done</td><td class=''>TTFT p50: 1063 tok 3.7s, 7923 tok 4.1s, 31452 tok 6.3s, 62826 tok 7.7s, 98119 tok 11.0s, 112827 tok 11.2s</td><td class=''></td><td class=''>Capped at the server context size.</td></tr>
+<tr><td class=''>S8</td><td class=''>Prefix cache / multi-turn</td><td class=''>cheap</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S9</td><td class=''>A2A / high-volume tool-call layer</td><td class=''>moderate</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S10</td><td class=''>Graceful degradation / fallback tier</td><td class=''>moderate</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S11</td><td class=''>Soak, failure and recovery</td><td class=''>expensive</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S12</td><td class=''>Coding-agent harness end to end</td><td class=''>expensive</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S13</td><td class=''>Standard benchmark suite</td><td class=''>expensive</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S14</td><td class=''>Head-to-head vs a second endpoint</td><td class=''>expensive</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S15</td><td class=''>Cost and capacity economics</td><td class=''>cheap</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S16</td><td class=''>Multi-tenant, batch and compliance proofs</td><td class=''>moderate</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S17</td><td class=''>Mixed pool / second model</td><td class=''>expensive</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+<tr><td class=''>S18</td><td class=''>Accuracy spot checks</td><td class=''>cheap</td><td class='skip'>SKIPPED</td><td class=''>not selected (--run)</td><td class=''>-</td><td class=''></td><td class=''></td></tr>
+</table>
+<h2>Charts</h2>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Time to first token vs prompt size (S7 context ladder)" font-family="sans-serif" font-size="12"><rect width="100%" height="100%" fill="#fff"/><title>Time to first token vs prompt size (S7 context ladder)</title><text x="62" y="22" font-size="15" font-weight="bold">Time to first token vs prompt size (S7 context ladder)</text><line x1="62" x2="620" y1="308.0" y2="308.0" stroke="#e3e3e3"/><text x="56" y="312.0" text-anchor="end">0</text><line x1="62" x2="620" y1="255.2" y2="255.2" stroke="#e3e3e3"/><text x="56" y="259.2" text-anchor="end">2.5</text><line x1="62" x2="620" y1="202.4" y2="202.4" stroke="#e3e3e3"/><text x="56" y="206.4" text-anchor="end">5</text><line x1="62" x2="620" y1="149.6" y2="149.6" stroke="#e3e3e3"/><text x="56" y="153.6" text-anchor="end">7.5</text><line x1="62" x2="620" y1="96.8" y2="96.8" stroke="#e3e3e3"/><text x="56" y="100.8" text-anchor="end">10</text><line x1="62" x2="620" y1="44.0" y2="44.0" stroke="#e3e3e3"/><text x="56" y="48.0" text-anchor="end">12.5</text><line x1="62.0" x2="62.0" y1="308" y2="312" stroke="#999"/><text x="62.0" y="326" text-anchor="middle">1063</text><line x1="96.2" x2="96.2" y1="308" y2="312" stroke="#999"/><text x="96.2" y="326" text-anchor="middle">7923</text><line x1="213.7" x2="213.7" y1="308" y2="312" stroke="#999"/><text x="213.7" y="326" text-anchor="middle">31452</text><line x1="370.4" x2="370.4" y1="308" y2="312" stroke="#999"/><text x="370.4" y="326" text-anchor="middle">62826</text><line x1="546.6" x2="546.6" y1="308" y2="312" stroke="#999"/><text x="546.6" y="326" text-anchor="middle">98119</text><line x1="620.0" x2="620.0" y1="308" y2="312" stroke="#999"/><text x="620.0" y="326" text-anchor="middle">112827</text><line x1="62" x2="62" y1="44" y2="308" stroke="#333"/><line x1="62" x2="620" y1="308" y2="308" stroke="#333"/><text x="341" y="352" text-anchor="middle">prompt tokens</text><text transform="translate(14 176) rotate(-90)" text-anchor="middle">seconds</text><polyline fill="none" stroke="#1f77b4" stroke-width="2" points="62.0,228.8 96.2,221.0 213.7,173.9 370.4,145.2 546.6,75.7 620.0,70.5"/><circle cx="62.0" cy="228.8" r="4" fill="#1f77b4"/><text x="62.0" y="219.8" text-anchor="middle" font-size="10" fill="#1f77b4">3.75</text><circle cx="96.2" cy="221.0" r="4" fill="#1f77b4"/><text x="96.2" y="212.0" text-anchor="middle" font-size="10" fill="#1f77b4">4.12</text><circle cx="213.7" cy="173.9" r="4" fill="#1f77b4"/><text x="213.7" y="164.9" text-anchor="middle" font-size="10" fill="#1f77b4">6.35</text><circle cx="370.4" cy="145.2" r="4" fill="#1f77b4"/><text x="370.4" y="136.2" text-anchor="middle" font-size="10" fill="#1f77b4">7.71</text><circle cx="546.6" cy="75.7" r="4" fill="#1f77b4"/><text x="546.6" y="66.7" text-anchor="middle" font-size="10" fill="#1f77b4">11</text><circle cx="620.0" cy="70.5" r="4" fill="#1f77b4"/><text x="620.0" y="61.5" text-anchor="middle" font-size="10" fill="#1f77b4">11.2</text><text x="70" y="58" fill="#1f77b4">● TTFT, no cache</text></svg></figure>
+<h2>Cost view</h2>
+<p>Formula (contract.json): <code>node_hourly_usd / (tokens_per_sec * 3600) * 1e6</code>. Price used: <strong>price supplied with --node-hourly-usd / NODE_HOURLY_USD</strong></p>
+<table><tr><th>Throughput basis</th><th>tokens/s</th><th>Node $/h</th><th>Cost per 1M tokens (USD)</th></tr>
+</table>
+<p> For Ergo: set <code>prices.ergo.node_hourly_usd</code> in <code>bench/report-config.json</code> and run with <code>--stand-in 0</code>.</p>
+<h2>Run details</h2>
+<table><tr><th>Item</th><th>Value</th></tr>
+
+<tr><td class=''>Runner version</td><td class=''>2.0</td></tr>
+<tr><td class=''>Image</td><td class=''><code>vllm/vllm-openai:nightly-899943466f2da961fc8b31da38a951547966b749</code></td></tr>
+<tr><td class=''>Node type</td><td class=''>p6-b200.48xlarge</td></tr>
+<tr><td class=''>Cluster / region</td><td class=''>ergo-slim / us-east-2</td></tr>
+<tr><td class=''>Namespace</td><td class=''>ergo-demo</td></tr>
+<tr><td class=''>Model id</td><td class=''><code>ergo</code></td></tr>
+<tr><td class=''>Server args</td><td class=''><code>vllm serve /models --served-model-name=$(MODEL_NAME) --host=0.0.0.0 --port=8080 --tensor-parallel-size=8 --enable-expert-parallel --max-model-len=131072 --gpu-memory-utilization=0.92 --enable-prefix-caching --enable-auto-tool-choice --tool-call-parser=ergo --reasoning-parser=ergo --disable-custom-all-reduce --moe-backend=marlin</code></td></tr>
+<tr><td class=''>Server slots / context</td><td class=''>unknown / 131072 tokens</td></tr>
+<tr><td class=''>Start / end (UTC)</td><td class=''>2026-12-13 00:32:33 / 2026-12-13 00:34:55</td></tr>
+<tr><td class=''>Target endpoint</td><td class=''><code>http://127.0.0.1:18081</code> (port-forward when run through <code>scripts/run-scenarios.sh</code>)</td></tr>
+
+
+</table>
+<p>No credentials or account ids are recorded. Server args have any key or token value replaced.</p>
+<h2>Verdict rules and results</h2>
+<table><tr><th>#</th><th>Rule</th><th>Repeats combined by</th><th>Observed</th><th>Limits</th><th>Result</th></tr>
+<tr><td class=''>S7</td><td class=''>Failed requests across the ladder</td><td class=''>max</td><td class=''>0.000</td><td class=''>pass max 0</td><td class='pass'>PASS</td></tr>
+<tr><td class=''>S7</td><td class=''>TTFT p50 at the largest rung (s)</td><td class=''>median</td><td class=''>11.244</td><td class=''>none</td><td class=''>no target set</td></tr>
+</table>
+<p>PASS meets the pass limit, WARN meets only the warn limit, FAIL meets neither. A rule with no limits says <code>no target set</code> and does not change the verdict.</p>
+<h2>Repeats</h2>
+<table><tr><th>#</th><th>Scenario</th><th>Headline number</th><th>Runs</th><th>Min</th><th>Median</th><th>Max</th><th>Spread (max-min)</th></tr>
+<tr><td class=''>S7</td><td class=''>Context ladder</td><td class=''>ttft_p50_largest_rung_s</td><td class=''>1</td><td class=''>11.244</td><td class=''>11.244</td><td class=''>11.244</td><td class=''>0.000 (0.0%)</td></tr>
+</table>
+<p>Detail tables below show the run whose headline number is the median. <code>--repeats N</code> sets the count for every scenario; by default cheap scenarios run 3 times and the rest once (one run has no spread).</p>
+<h2>Server stats (/metrics)</h2>
+<p>Read from llama-server <code>/metrics</code> (needs <code>--metrics</code>) once a second during the sweep and the prefix-cache scenario.</p>
+<table><tr><th>Phase</th><th>Samples</th><th>Busy requests max</th><th>Queued (deferred) max</th><th>KV cache used max</th></tr>
+</table>
+<p>Slots: unknown. Totals at the end of the run: .</p>
+<h2>Cost tiers and what was skipped for cost</h2>
+<p>Tiers judge a run on real Ergo. Expensive scenarios run only with <code>--include-expensive</code> or <code>--run</code>.</p>
+<table><tr><th>Tier</th><th>Scenarios</th></tr>
+<tr><td class=''>cheap</td><td class=''>S2, S3, S4, S5, S8, S15, S18</td></tr>
+<tr><td class=''>moderate</td><td class=''>S1, S6, S9, S10, S16</td></tr>
+<tr><td class=''>expensive</td><td class=''>S7, S11, S12, S13, S14, S17</td></tr>
+</table>
+<p>Nothing was skipped for cost.</p>
+<p>Expensive scenarios opted in: S7.</p>
+<h2>Method and config</h2>
+<ul><li>Concurrency [1, 2, 4, 8], context rungs [1000, 8000, 32000, 64000, 100000, 115000] tokens, max_tokens 64 (sweep 48, ladder 2048, tool-call and accuracy checks built-in 16 to 200)</li><li>TTFT is measured on the client, from request start to the first non-empty content chunk. Percentiles are over the requests in each cell, so small N means p99 is close to the max.</li></ul>
+<h2>7. Context ladder</h2>
+<p>Method: one user message of filler text sized to the target token count (unique prefix each request so no cache hit), max_tokens 2048, 3 repeats.</p>
+<table><tr><th>Target tokens</th><th>Actual prompt tokens</th><th>OK/fail</th><th>TTFT p50 (s)</th><th>TTFT runs (s)</th><th>Notes</th></tr>
+<tr><td class=''>1000</td><td class=''>1063</td><td class=''>3/0</td><td class=''>3.748</td><td class=''>[4.242, 2.926, 3.748]</td><td class=''></td></tr>
+<tr><td class=''>8000</td><td class=''>7923</td><td class=''>3/0</td><td class=''>4.120</td><td class=''>[4.733, 3.147, 4.12]</td><td class=''></td></tr>
+<tr><td class=''>32000</td><td class=''>31452</td><td class=''>3/0</td><td class=''>6.349</td><td class=''>[6.491, 6.349, 5.808]</td><td class=''></td></tr>
+<tr><td class=''>64000</td><td class=''>62826</td><td class=''>3/0</td><td class=''>7.709</td><td class=''>[6.952, 8.157, 7.709]</td><td class=''></td></tr>
+<tr><td class=''>100000</td><td class=''>98119</td><td class=''>3/0</td><td class=''>11.000</td><td class=''>[11.401, 10.875, 11.0]</td><td class=''></td></tr>
+<tr><td class=''>115000</td><td class=''>112827</td><td class=''>3/0</td><td class=''>11.244</td><td class=''>[11.264, 11.244, 10.732]</td><td class=''></td></tr>
+<tr><td class=''>157286 (overflow probe, 1.2x context)</td><td class=''>-</td><td class=''>HTTP 400</td><td class=''>-</td><td class=''>-</td><td class=''>The prompt was longer than the server&#x27;s context size.</td></tr>
+</table>
+<p>TTFT here is almost all prompt processing, so it grows about linearly with prompt length on CPU. Retrieval accuracy at length is checked in S18 (needle in a haystack).</p>
+<h2>Skipped scenarios</h2>
+<table><tr><th>#</th><th>Scenario</th><th>Tier</th><th>Status</th><th>Reason</th></tr>
+<tr><td class=''>1</td><td class=''>Pod boot / cold start</td><td class=''>moderate</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>2</td><td class=''>Chat + streaming</td><td class=''>cheap</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>3</td><td class=''>Reasoning parser</td><td class=''>cheap</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>4</td><td class=''>Single tool call</td><td class=''>cheap</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>5</td><td class=''>Streaming tool call</td><td class=''>cheap</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>6</td><td class=''>Concurrency sweep</td><td class=''>moderate</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>8</td><td class=''>Prefix cache / multi-turn</td><td class=''>cheap</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>9</td><td class=''>A2A / high-volume tool-call layer</td><td class=''>moderate</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>10</td><td class=''>Graceful degradation / fallback tier</td><td class=''>moderate</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>11</td><td class=''>Soak, failure and recovery</td><td class=''>expensive</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>12</td><td class=''>Coding-agent harness end to end</td><td class=''>expensive</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>13</td><td class=''>Standard benchmark suite</td><td class=''>expensive</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>14</td><td class=''>Head-to-head vs a second endpoint</td><td class=''>expensive</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>15</td><td class=''>Cost and capacity economics</td><td class=''>cheap</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>16</td><td class=''>Multi-tenant, batch and compliance proofs</td><td class=''>moderate</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>17</td><td class=''>Mixed pool / second model</td><td class=''>expensive</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+<tr><td class=''>18</td><td class=''>Accuracy spot checks</td><td class=''>cheap</td><td class=''>not selected (--run)</td><td class=''></td></tr>
+</table>
+<h2>Raw detail</h2>
+<p>No raw errors in this run.</p>
+</body></html>
