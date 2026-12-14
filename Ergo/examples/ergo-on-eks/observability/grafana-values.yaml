@@ -1,0 +1,29 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# Grafana with two data sources (Kubecost's Prometheus, Jaeger) and the "Ergo on EKS" dashboard.
+# Login is required: the chart generates a random admin password into the `grafana` Secret (never set one here).
+# ClusterIP only; open it with scripts/observability.sh open.
+nodeSelector: { workload: observability }
+tolerations: [ { key: observability, operator: Exists, effect: NoSchedule } ]
+service: { type: ClusterIP }
+ingress: { enabled: false }
+persistence: { enabled: false }
+testFramework: { enabled: false }
+grafana.ini:
+  auth.anonymous: { enabled: false }
+  users: { allow_sign_up: false }
+  analytics: { reporting_enabled: false, check_for_updates: false }
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - { name: Prometheus, uid: prom, type: prometheus, access: proxy, isDefault: true, url: "http://kubecost-prometheus-server.observability.svc.cluster.local" }
+      - { name: Jaeger, uid: jaeger, type: jaeger, access: proxy, url: "http://jaeger.observability.svc.cluster.local:16686" }
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - { name: ergo, orgId: 1, folder: "Ergo on EKS", type: file, disableDeletion: false, options: { path: /var/lib/grafana/dashboards/ergo } }
+dashboardsConfigMaps:
+  ergo: ergo-dashboards
+resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }

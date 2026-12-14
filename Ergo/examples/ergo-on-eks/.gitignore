@@ -1,0 +1,14 @@
+# local kubeconfig and rendered configs
+.kubeconfig
+/.rendered/
+
+# run outputs stay local
+reports/*
+!reports/.gitkeep
+
+# task files are built from the public dataset, not stored
+bench/coding-agent/tasks*.json
+bench/coding-agent/.venv/
+__pycache__/
+# Codex's model list, downloaded by the coding-agent runner
+bench/coding-agent/.codex-models-*.json

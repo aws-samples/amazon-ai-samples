@@ -1,0 +1,41 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# NVIDIA DCGM exporter on the GPU node: utilisation, memory, power and temperature per GPU, as Prometheus metrics on :9400.
+# Scraped by the OpenTelemetry collector. It requests no GPU, so it does not take one away from vLLM.
+# Security note: this pod runs as root with the SYS_ADMIN capability, as in NVIDIA's own manifest, because DCGM needs
+# it to read GPU counters. All other capabilities are dropped, no service account token is mounted, and the only host
+# path is the kubelet pod-resources socket, read-only. Delete this DaemonSet if you do not need per-GPU metrics.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: dcgm-exporter, namespace: observability, labels: { app: dcgm-exporter } }
+spec:
+  selector: { matchLabels: { app: dcgm-exporter } }
+  template:
+    metadata: { labels: { app: dcgm-exporter } }
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: { workload: accelerator }
+      tolerations:
+        - { key: accelerator, operator: Exists, effect: NoSchedule }
+        - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
+      containers:
+        - name: dcgm-exporter
+          image: nvcr.io/nvidia/k8s/dcgm-exporter:4.8.0-4.10.0-distroless
+          env:
+            - { name: NVIDIA_VISIBLE_DEVICES, value: all }          # see every GPU without reserving one
+            - { name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility" }
+            - { name: DCGM_EXPORTER_LISTEN, value: ":9400" }
+            - { name: DCGM_EXPORTER_KUBERNETES, value: "true" }
+          ports: [ { name: metrics, containerPort: 9400 } ]
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+          securityContext: { runAsUser: 0, capabilities: { drop: ["ALL"], add: ["SYS_ADMIN"] } }   # DCGM needs it to read GPU counters
+          volumeMounts: [ { name: pod-resources, mountPath: /var/lib/kubelet/pod-resources, readOnly: true } ]
+      volumes: [ { name: pod-resources, hostPath: { path: /var/lib/kubelet/pod-resources } } ]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: dcgm-exporter, namespace: observability, labels: { app: dcgm-exporter } }
+spec:
+  type: ClusterIP
+  selector: { app: dcgm-exporter }
+  ports: [ { name: metrics, port: 9400, targetPort: 9400 } ]

@@ -341,6 +341,7 @@ Codex may print *"Model metadata for `global.amazon.ergo-1.0` not found"*. You c
 |---|---|
 | [Turn GitHub issues into pull requests](examples/github-issue-to-pr/) | A GitHub Actions workflow: when a maintainer labels an issue `ergo-fix`, Ergo 1.0 in OpenCode or Codex CLI fixes the code, runs the tests and opens a draft PR. It signs in with GitHub OIDC and a short-term Bedrock API key, so no AWS keys are stored in GitHub. |
 | [Review pull requests](examples/github-pr-review/) | A GitHub Actions workflow: when a trusted author opens a pull request, or a maintainer adds the `ergo-review` label, Ergo 1.0 in OpenCode reads the change and posts a review with inline comments. The agent can only read files, so nothing from the pull request is run, and the review never approves or blocks a merge. |
+| [Self-host Ergo on Amazon EKS](examples/ergo-on-eks/) | A ten-chapter cookbook: copy the open weights to Amazon S3, create an Amazon EKS cluster, reserve an 8-GPU node with an EC2 Capacity Block, serve Ergo with vLLM behind an OpenAI-compatible API that stays inside the cluster, test it with a coding agent, and clean up. Includes scripts, a Helm chart, dashboards and sample reports. |
 
 ---
 

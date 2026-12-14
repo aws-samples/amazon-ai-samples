@@ -1,0 +1,28 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# Observability add-on for the slim-demo cluster. Rendered by scripts/observability.sh with envsubst (variables from config.env).
+# One small node group for Kubecost, Prometheus, Grafana, the OpenTelemetry collector and Jaeger, so they do not compete with
+# the stand-in, the sandbox tasks or the GPU pod, and so they outlive the GPU Capacity Block.
+# Tainted: only pods that tolerate `observability` land here. Remove with: scripts/observability.sh down
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: ${CLUSTER_NAME}
+  region: ${AWS_REGION}
+  version: "${K8S_VERSION}"
+  tags:
+    project: ergo-on-eks
+    purpose: observability
+managedNodeGroups:
+  - name: obs
+    instanceType: ${OBS_INSTANCE_TYPE}
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1
+    volumeSize: 50
+    volumeType: gp3
+    volumeEncrypted: true
+    privateNetworking: true
+    labels: { workload: observability }
+    taints:
+      - { key: observability, value: "true", effect: NoSchedule }

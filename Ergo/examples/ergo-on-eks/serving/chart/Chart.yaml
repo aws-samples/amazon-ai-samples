@@ -1,0 +1,8 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+apiVersion: v2
+name: llm-serving
+description: OpenAI-compatible LLM server. Defaults to a small CPU stand-in; values-ergo-vllm.yaml serves Ergo on vLLM on one 8-GPU node (run on p6-b200.48xlarge).
+type: application
+version: 0.1.0
+appVersion: "standin"

@@ -1,0 +1,72 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-llm
+  labels: { app: {{ .Release.Name }}-llm }
+spec:
+  replicas: 1
+  progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds | default 600 }}
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: {{ .Release.Name }}-llm }
+  template:
+    metadata:
+      labels: { app: {{ .Release.Name }}-llm }
+    spec:
+      {{- with .Values.weights.s3.serviceAccountName }}
+      serviceAccountName: {{ . }}
+      {{- end }}
+      initContainers:
+        - name: fetch-weights
+          {{- if eq .Values.weights.mode "s3" }}
+          image: {{ .Values.weights.s3.image }}
+          command: ["aws", "s3", "sync", {{ required "weights.s3.uri is required for mode s3" .Values.weights.s3.uri | quote }}, {{ .Values.weights.mountPath | quote }}]
+          {{- else }}
+          image: {{ .Values.weights.http.image }}
+          command: ["curl", "-fL", "--retry", "5", "-o", "{{ .Values.weights.mountPath }}/{{ .Values.weights.fileName }}", {{ required "weights.http.url is required for mode http" .Values.weights.http.url | quote }}]
+          {{- end }}
+          volumeMounts:
+            - { name: models, mountPath: {{ .Values.weights.mountPath }} }
+      containers:
+        - name: server
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: {{ toJson .Values.command }}
+          args: {{ toJson .Values.args }}
+          env:
+            - { name: MODEL_NAME, value: {{ .Values.modelName | quote }} }
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - { name: http, containerPort: {{ .Values.containerPort }} }
+          readinessProbe:
+            httpGet: { path: {{ .Values.healthPath }}, port: http }
+            periodSeconds: 5
+            failureThreshold: 120
+          resources: {{ toJson .Values.resources }}
+          volumeMounts:
+            - { name: models, mountPath: {{ .Values.weights.mountPath }}, readOnly: true }
+            {{- if .Values.shmSize }}
+            # Shared memory for NCCL between tensor-parallel GPU workers (vLLM on multi-GPU nodes).
+            - { name: dshm, mountPath: /dev/shm }
+            {{- end }}
+      volumes:
+        - name: models
+          {{- if .Values.weights.hostPath }}
+          hostPath: { path: {{ .Values.weights.hostPath | quote }}, type: DirectoryOrCreate }
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- if .Values.shmSize }}
+        - name: dshm
+          emptyDir: { medium: Memory, sizeLimit: {{ .Values.shmSize }} }
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{ toJson . }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{ toJson . }}
+      {{- end }}

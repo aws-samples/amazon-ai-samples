@@ -1,0 +1,73 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# Ergo (MXFP4, 626 GB) on CUDA vLLM, one 8-GPU node (p5en.48xlarge 8x H200, or p6-b200.48xlarge 8x B200).
+# Use as the ONLY values file for a second release next to the CPU stand-in, so the stand-in keeps running:
+#   helm upgrade --install ergo-gpu serving/chart -f serving/chart/values-ergo-vllm.yaml -n ergo-demo \
+#     --set weights.s3.uri=s3://<your-weights-bucket>/ergo-mxfp4/
+# scripts/gpu-nodegroup.sh serve does exactly this. See cookbook/06-serve-ergo-with-vllm.md.
+modelName: ergo
+image:
+  repository: vllm/vllm-openai
+  # Ergo support is in vLLM main (PR #71117, 2026-12-04) but not in a tagged release yet, so this pins one nightly.
+  # Checked in this build: ErgoForCausalLM, tool parser "ergo", reasoning parser "ergo", CUDA 13.2.1,
+  # TORCH_CUDA_ARCH_LIST "7.5 8.0 8.6 8.9 9.0 10.0 12.0" (9.0 = H200, 10.0 = B200). Needs NVIDIA driver >= 580.
+  tag: "nightly-899943466f2da961fc8b31da38a951547966b749"
+  pullPolicy: IfNotPresent
+command: ["vllm"]
+args:
+  - serve
+  - /models
+  - --served-model-name=$(MODEL_NAME)
+  - --host=0.0.0.0
+  - --port=8080
+  - --tensor-parallel-size=8
+  - --enable-expert-parallel        # each GPU holds 32 whole experts instead of a slice of all 256. The Ergo PR (#71117)
+                                    # lists this as required for TP > 1, and every config it tested uses it (8 GPUs: TP8, EP8).
+                                    # REQUIRED: without it vLLM crashes at start-up (illegal memory access). Do not remove it.
+  - --max-model-len=131072          # the S12 runner's --ctx must match this
+  - --gpu-memory-utilization=0.92
+  - --enable-prefix-caching         # agent loops resend the whole conversation; caching avoids recomputing it
+  - --enable-auto-tool-choice
+  - --tool-call-parser=ergo
+  - --reasoning-parser=ergo
+  - --disable-custom-all-reduce     # see env below
+  - --otlp-traces-endpoint=http://otel-collector.observability.svc.cluster.local:4317   # one trace per request (queue, prefill,
+                                    # decode, token counts) to the OpenTelemetry collector; install it with scripts/observability.sh up.
+                                    # vLLM starts and serves normally if the collector is absent; spans are dropped.
+                                    # Traces arrive in Jaeger as service "ergo-vllm".
+  - --moe-backend=marlin            # OPTIONAL. Marlin is the routine every number in the cookbook was measured on.
+                                    # Without this line vLLM picks FlashInfer TRTLLM-Gen on B200. With --enable-expert-parallel
+                                    # on, that works too: about 30% more tokens/s and the same coding score
+                                    # (18 of 24), but start-up takes 6 min 18 s instead of 2 min 17 s because it tunes itself,
+                                    # and CUDA graphs take 7.1 GiB per GPU instead of 3.8. Without expert parallel it crashes
+                                    # (illegal memory access, TMA descriptor init). 'triton' and DeepGEMM FP4 reject
+                                    # Ergo's relu2_no_mul experts.
+# On p6-b200 (2026-12-12) this nightly's SYMM_MEM / FlashInfer all-reduce crashed CUDA graph capture with
+# "illegal memory access" after warning that FABRIC handles failed and multi-stream symm_mem would deadlock.
+# Plain NCCL all-reduce avoids it and keeps CUDA graphs. If it still crashes, add --enforce-eager.
+env:
+  - { name: VLLM_ALLREDUCE_USE_SYMM_MEM, value: "0" }
+  - { name: VLLM_ALLREDUCE_USE_FLASHINFER, value: "0" }
+  - { name: OTEL_SERVICE_NAME, value: ergo-vllm }
+  - { name: OTEL_EXPORTER_OTLP_TRACES_PROTOCOL, value: grpc }
+  - { name: OTEL_EXPORTER_OTLP_TRACES_INSECURE, value: "true" }   # in-cluster hop to the collector, plain gRPC
+containerPort: 8080
+healthPath: /health
+progressDeadlineSeconds: 5400           # weights copy (about 17 min) + load into 8 GPUs; the 600 s default would mark a healthy start as failed
+shmSize: 64Gi                       # NCCL shared memory between the 8 tensor-parallel workers
+weights:
+  mode: s3
+  fileName: ""
+  mountPath: /models
+  hostPath: /var/lib/ergo-weights     # on the node's disk, so a new pod (config change) re-syncs in ~1 min instead of copying 626 GB
+  s3:
+    uri: ""                         # set with --set weights.s3.uri=s3://<bucket>/ergo-mxfp4/
+    image: public.ecr.aws/aws-cli/aws-cli:2.22.35
+    serviceAccountName: ergo-vllm   # created by infra/eksctl-gpu.yaml with a pod identity that can read only the weights prefix
+resources:
+  requests: { cpu: "96", memory: 800Gi }
+  limits: { "nvidia.com/gpu": 8, memory: 1600Gi }   # explicit: the chart default (6Gi, for the CPU stand-in) would otherwise apply
+nodeSelector: { workload: accelerator }
+tolerations:
+  - { key: accelerator, operator: Exists, effect: NoSchedule }
+  - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
