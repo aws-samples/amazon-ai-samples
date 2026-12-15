@@ -1,0 +1,97 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+{{- if eq .Values.workload "train" }}
+{{- $model := ternary "/work/tiny-ergo" "/models/Ergo" .Values.train.tiny }}
+{{- $ckpt := printf "/work/checkpoints/%s" .Values.train.run }}
+{{- $s3ckpt := printf "%scheckpoints/%s/" (required "s3.workUri is required" .Values.s3.workUri) .Values.train.run }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}
+  labels: { app: {{ .Release.Name }} }
+spec:
+  backoffLimit: {{ .Values.train.backoffLimit }}
+  template:
+    metadata:
+      labels: { app: {{ .Release.Name }} }
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ .Values.serviceAccountName }}
+      initContainers:
+        {{- include "ergo.fetchWeights" . | nindent 8 }}
+        - name: fetch-data
+          image: {{ .Values.awsCliImage }}
+          command: ["aws", "s3", "sync", {{ printf "%sdata/" .Values.s3.workUri | quote }}, "/work/data", "--only-show-errors"]
+          volumeMounts:
+            - { name: work, mountPath: /work }
+        {{- if .Values.train.tiny }}
+        # The small stand-in model: random weights in the release's layout, built once on the node.
+        - name: make-tiny
+          image: "{{ required "image.repository is required" .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              [ -f /work/tiny-ergo/config.json ] && { echo "stand-in model already built"; exit 0; }
+              rm -rf /work/tiny-ergo
+              cd /opt/Automodel
+              PYTHONPATH=/opt/Automodel python /files/make_tiny_checkpoint.py /models/Ergo /work/tiny-ergo {{ .Values.gpus }}
+              cp /models/Ergo/tokenizer.json /work/tiny-ergo/
+          volumeMounts:
+            - { name: weights, mountPath: /models/Ergo, readOnly: true }
+            - { name: work, mountPath: /work }
+            - { name: files, mountPath: /files, readOnly: true }
+        {{- end }}
+        # Copies checkpoints to S3 while training runs, and once more when it ends. An adapter that exists only on
+        # the node is lost when the node goes away. restartPolicy Always makes this a sidecar: it starts before
+        # the training container and stops after it.
+        - name: sync-checkpoints
+          image: {{ .Values.awsCliImage }}
+          restartPolicy: Always
+          command: ["sh", "-c"]
+          args:
+            - |
+              push() { [ -d {{ $ckpt }} ] && aws s3 sync {{ $ckpt }} {{ $s3ckpt }} --no-follow-symlinks --only-show-errors; }
+              trap 'push; exit 0' TERM
+              while true; do push; sleep {{ .Values.train.syncEverySeconds }} & wait $!; done
+          volumeMounts:
+            - { name: work, mountPath: /work, readOnly: true }
+      containers:
+        - name: train
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader
+              cd /opt/Automodel
+              exec automodel /files/recipe.yaml --nproc-per-node {{ .Values.gpus }} \
+                --model.pretrained_model_name_or_path {{ $model }} \
+                --distributed.ep_size {{ .Values.gpus }} \
+                --step_scheduler.local_batch_size {{ .Values.train.rowsPerGpu }} \
+                --step_scheduler.global_batch_size {{ mul .Values.gpus .Values.train.rowsPerGpu }} \
+                --dataloader.batch_size {{ .Values.train.rowsPerGpu }} \
+                --validation_dataloader.batch_size {{ .Values.train.rowsPerGpu }} \
+                --step_scheduler.max_steps {{ .Values.train.maxSteps }} \
+                --step_scheduler.ckpt_every_steps {{ .Values.train.checkpointEverySteps }} \
+                --step_scheduler.val_every_steps {{ .Values.train.validateEverySteps }} \
+                --optimizer.lr {{ .Values.train.learningRate }} \
+                --checkpoint.checkpoint_dir {{ $ckpt }} \
+                --dataset.path_or_dataset_id /work/data/train.jsonl \
+                --validation_dataset.path_or_dataset_id /work/data/validation.jsonl{{ range .Values.train.extraArgs }} {{ . }}{{ end }}
+          resources: {{ toJson .Values.resources }}
+          volumeMounts:
+            - { name: weights, mountPath: /models/Ergo, readOnly: true }
+            - { name: work, mountPath: /work }
+            - { name: files, mountPath: /files, readOnly: true }
+            - { name: dshm, mountPath: /dev/shm }
+      volumes:
+        {{- include "ergo.nodeVolumes" . | nindent 8 }}
+        - name: files
+          configMap: { name: {{ .Release.Name }}-files }
+        - name: dshm
+          emptyDir: { medium: Memory, sizeLimit: {{ .Values.shmSize }} }
+      {{- include "ergo.placement" . | nindent 6 }}
+{{- end }}

@@ -1,6 +1,6 @@
 # 4. Build the training image and rehearse on a small model
 
-previous: [3. Measure the baseline](03-measure-the-baseline.md)
+previous: [3. Measure the baseline](03-measure-the-baseline.md) · next: [5. Prepare the cluster and the jobs](05-prepare-the-cluster-and-the-jobs.md)
 
 The full Ergo weights need a node with 8 large GPUs, which you reserve and pay for by the day. Before you do that,
 this chapter builds the training image and runs every later step on a small stand-in model: train, save, resume,

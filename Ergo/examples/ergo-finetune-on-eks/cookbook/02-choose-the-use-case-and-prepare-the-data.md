@@ -1,6 +1,6 @@
 # 2. Choose the use case and prepare the data
 
-next: [3. Measure the baseline](03-measure-the-baseline.md)
+previous: [1. Before you start](01-before-you-start.md) · next: [3. Measure the baseline](03-measure-the-baseline.md)
 
 Fine-tuning needs a task where the model has room to improve and where you can measure the improvement. This chapter
 picks that task, **writing Cypher graph queries from a question**, and turns a public dataset into the files that the
