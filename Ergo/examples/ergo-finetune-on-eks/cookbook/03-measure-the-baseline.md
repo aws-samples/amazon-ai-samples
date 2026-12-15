@@ -1,6 +1,6 @@
 # 3. Measure the baseline
 
-previous: [2. Choose the use case and prepare the data](02-choose-the-use-case-and-prepare-the-data.md)
+previous: [2. Choose the use case and prepare the data](02-choose-the-use-case-and-prepare-the-data.md) · next: [4. Build the training image and rehearse on a small model](04-build-the-training-image-and-rehearse.md)
 
 Before you fine-tune, measure how well Ergo does the task as it is. This chapter builds the score that later chapters
 repeat on the fine-tuned model, and gets a first number from Ergo on Amazon Bedrock, with no GPU.
