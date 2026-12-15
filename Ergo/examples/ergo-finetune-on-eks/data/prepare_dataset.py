@@ -8,7 +8,8 @@ Reads neo4j/text2cypher-2024v1 from Hugging Face (Apache-2.0) and writes four JS
   train.jsonl       training rows
   validation.jsonl  rows held out of the training split, for the loss during training
   test.jsonl        the dataset's whole test split
-  test_eval.jsonl   a fixed sample of the test split, used for the before-and-after score
+  test_eval.jsonl   a fixed sample of the test rows that name a Neo4j demo database, used for the
+                    before-and-after score (eval/execution_score.py runs those queries)
 
 The dataset repeats some test prompts in its training split. Training on them would inflate the score, so any
 training row whose schema and question also appear in the test split is dropped.
@@ -17,7 +18,7 @@ Each line is {"id", "data_source", "database", "messages"}. `messages` is a chat
 a user turn with the graph schema and the question, and an assistant turn with the reference Cypher query.
 The same seed always gives the same files; the script prints a SHA-256 of each file so you can check.
 
-usage: prepare_dataset.py --out <folder> [--eval-rows 300] [--validation-rows 500] [--seed 1234]
+usage: prepare_dataset.py --out <folder> [--eval-rows 600] [--validation-rows 500] [--seed 1234]
 """
 
 from __future__ import annotations
@@ -61,7 +62,7 @@ def write_jsonl(path: Path, rows: list[dict]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", required=True, type=Path, help="folder for the output files")
-    parser.add_argument("--eval-rows", type=int, default=300, help="rows sampled from the test split for scoring")
+    parser.add_argument("--eval-rows", type=int, default=600, help="rows sampled for scoring, from test rows with a demo database")
     parser.add_argument("--validation-rows", type=int, default=500, help="rows held out of the training split")
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--cache-dir", type=Path, default=None, help="Hugging Face cache folder")
@@ -82,7 +83,8 @@ def main() -> None:
     rng = random.Random(args.seed)
     rng.shuffle(train)
     validation, train = train[: args.validation_rows], train[args.validation_rows :]
-    test_eval = sorted(rng.sample(test, args.eval_rows), key=lambda r: r["id"])
+    with_database = [row for row in test if row["database"]]  # only these can be scored by running the query
+    test_eval = sorted(rng.sample(with_database, args.eval_rows), key=lambda r: r["id"])
 
     args.out.mkdir(parents=True, exist_ok=True)
     for name, rows in [("train", train), ("validation", validation), ("test", test), ("test_eval", test_eval)]:

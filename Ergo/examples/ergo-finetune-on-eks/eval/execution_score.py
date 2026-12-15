@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import re
 import sys
 import threading
@@ -211,6 +212,7 @@ def main() -> None:
     cache = json.loads(args.reference_cache.read_text()) if args.reference_cache and args.reference_cache.exists() else {}
     print(f"{len(predictions)} answers have a demo database; running them against {DEMO_URI}")
 
+    logging.getLogger("neo4j").setLevel(logging.ERROR)  # the server warns about unknown property names in answers
     databases = DemoDatabases(args.timeout, args.max_rows)
 
     def work(record):
