@@ -48,9 +48,9 @@ train:
   dataFile: train.jsonl           # files in s3://.../data/, copied to /work/data on the node
   validationFile: validation.jsonl
   tiny: false                     # true: build and train the small stand-in model instead (a 10-minute check)
-  maxSteps: 600
-  checkpointEverySteps: 100
-  validateEverySteps: 100
+  maxSteps: 1800
+  checkpointEverySteps: 300
+  validateEverySteps: 300
   learningRate: "0.0001"
   rowsPerGpu: 2
   extraArgs: []                   # more `--key value` overrides for the recipe

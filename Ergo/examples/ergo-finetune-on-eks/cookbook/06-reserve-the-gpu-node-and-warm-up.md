@@ -16,8 +16,8 @@ chapter.
   us-east-2 in December 2026, a block of 18 hours cost $2,080 and a 24-hour block cost $2,728 for one
   `p6-b200.48xlarge`. Prices change; the offer shows the price before you buy.
 
-Chapters 6 to 9 used about 2 hours 30 minutes of GPU time here. Buy the shortest block on offer; the rest of it is
-room for a second attempt.
+Chapters 6 to 9 used about 5 hours of GPU time here, 3 hours 30 minutes of it for training. Buy the shortest
+block on offer that leaves room for a second attempt.
 
 ## Before you start
 
@@ -138,7 +138,7 @@ status counts to 4:
 | `make-tiny` | warm-up only: builds the small stand-in model from Ergo's config and tokenizer | seconds |
 | `sync-checkpoints` | runs next to training and copies new checkpoints to S3 every 5 minutes, and once more when training ends | |
 
-**Why a warm-up.** A training run on the full model takes 75 minutes. The warm-up runs the same image, the same
+**Why a warm-up.** A training run on the full model takes hours. The warm-up runs the same image, the same
 recipe and the same copy steps on a model that is about 4,000 times smaller, so a broken node, a missing permission or a
 GPU communication fault shows in 3 minutes. It also checks the recipe's `hybridep` setting, the way tokens move
 between the 8 GPUs, on this GPU type.

@@ -2,13 +2,15 @@
 
 previous: [6. Reserve the GPU node and warm up](06-reserve-the-gpu-node-and-warm-up.md) · next: [8. Fine-tune](08-fine-tune.md)
 
-This chapter measures the "before" number: the original 4-bit weights, served by vLLM on the GPU node, scored on
-the 3,080 test messages. [Chapter 9](09-merge-serve-and-compare.md) repeats the same steps on the fine-tuned
-weights, so the two numbers differ only in the weights.
+This chapter measures the "before" numbers: the original 4-bit weights, served by vLLM on the GPU node, scored on
+the 3,080 test messages. It scores them twice, with Ergo's reasoning step and without it.
+[Chapter 9](09-merge-serve-and-compare.md) repeats the same steps on the fine-tuned weights, so the numbers differ
+only in the weights.
 
 ## Time and cost
 
-- About 20 minutes of GPU time: 4 minutes for vLLM to load, 9 minutes for the scoring run, the rest for commands.
+- About 25 minutes of GPU time: 4 minutes for vLLM to load, 9 minutes and 2 minutes for the two scoring runs, the
+  rest for commands.
 - No cost beyond the reservation.
 
 ## Before you start
@@ -76,7 +78,30 @@ python eval/run_eval.py --data data/prepared/test.jsonl --out runs/original \
 > `  "output_tokens": 775709,`<br>
 > `  "estimated_cost_usd_this_run": 0.0`
 
-## Step 4: Stop serving
+## Step 4: Score again without the reasoning step
+
+Ergo reasons before it answers. `--no-thinking` asks the server to skip that step, so the model starts its answer
+at once. Use another `--out` folder:
+
+```bash
+python eval/run_eval.py --data data/prepared/test.jsonl --out runs/original-no-thinking \
+  --base-url http://127.0.0.1:8080/v1 --model ergo --concurrency 48 --price-in 0 --price-out 0 --no-thinking
+```
+
+**Example output**, last lines (the run took under 2 minutes):
+
+> `  "rows": 3080,`<br>
+> `  "correct": 2013,`<br>
+> `  "exact_pct": 65.4,`<br>
+> `  "rows_requested": 3080,`<br>
+> `  "not_a_label": 62,`<br>
+> `  "errors": 0,`<br>
+> `  "cut_off_by_output_limit": 2,`<br>
+> `  "input_tokens": 1773585,`<br>
+> `  "output_tokens": 59264,`<br>
+> `  "estimated_cost_usd_this_run": 0.0`
+
+## Step 5: Stop serving
 
 Training needs all 8 GPUs, so remove vLLM before the next chapter:
 
@@ -87,15 +112,22 @@ scripts/finetune.sh stop serve --account $A
 
 ## Validation
 
-The chapter is done when `runs/original/summary.json` shows `"rows": 3080` and `"errors": 0`, and
-`scripts/finetune.sh status --account $A` shows no `ergo-ft-serve` pod.
+The chapter is done when `runs/original/summary.json` and `runs/original-no-thinking/summary.json` both show
+`"rows": 3080` and `"errors": 0`, and `scripts/finetune.sh status --account $A` shows no `ergo-ft-serve` pod.
 
 ## Reading the result
 
-- **82.6% is the number to beat**: 2,545 of 3,080 messages. Amazon Bedrock gave 82.8% in chapter 3, so the 4-bit
-  weights on your own server behave like the managed model on this task.
-- **The original model writes about 250 output tokens per message** (775,709 for 3,080), nearly all of it
-  reasoning before a label of about 5 tokens. The median answer took 4.4 seconds at 48 requests at a time.
+| Original model | Correct labels, of 3,080 | Median output tokens | Median time per answer |
+|---|---|---|---|
+| With reasoning | 2,545 (82.6%) | 132 | 4.4 s |
+| Without reasoning | 2,013 (65.4%) | 6 | 1.1 s |
+
+- **82.6% is the number to beat.** It is the original model at its best. Amazon Bedrock gave 82.8% in chapter 3,
+  so the 4-bit weights on your own server behave like the managed model on this task.
+- **The original model needs its reasoning.** Without it, the score drops by 17 points, and 62 answers are not a
+  label at all: some repeat a label twice or add a sentence.
+- **Reasoning costs time.** With it, the model writes about 250 output tokens per message (775,709 for 3,080) for
+  a label of about 5 tokens, and the median answer takes 4 times as long.
 
 ## What was created
 
@@ -103,6 +135,7 @@ The chapter is done when `runs/original/summary.json` shows `"rows": 3080` and `
 |---|---|
 | `runs/original/predictions.jsonl` | one line per message: the answer, the correct label, tokens, time and the score |
 | `runs/original/summary.json` | the score and token totals |
+| `runs/original-no-thinking/` | the same two files for the run without reasoning |
 
 ## How it works
 
@@ -115,8 +148,9 @@ filled.
 than the script's default of 8.
 
 **Thinking.** Ergo reasons before it answers, and vLLM returns the reasoning and the answer in separate fields.
-The script scores the answer field only. To score without the reasoning step, add `--no-thinking`; chapter 9 shows
-what that does to both models.
+The script scores the answer field only. `--no-thinking` sets `enable_thinking` to false in Ergo's chat template,
+which makes the prompt end where the answer begins. It is meant for your own vLLM server.
+Chapter 9 shows why this setting matters for the fine-tuned model.
 
 ## Troubleshooting
 

@@ -13,18 +13,23 @@ serving jobs, and the scoring.
 ## What the example run showed
 
 The cookbook's task is sorting a customer's banking message into one of 77 intents
-([Banking77](https://huggingface.co/datasets/PolyAI/banking77)). One training run of 74 minutes gave:
+([Banking77](https://huggingface.co/datasets/PolyAI/banking77)). Three passes over 9,497 training messages, about
+3 hours 30 minutes on one node, gave:
 
 | | Original Ergo | Fine-tuned |
 |---|---|---|
-| Correct labels on 3,080 test messages | 82.6% | 87.1% |
-| Median output tokens per answer | 132 | 15 |
-| Median time per answer | 4.4 s | 1.0 s |
+| Correct labels on 3,080 test messages | 82.6% | 93.0% (92.4% and 92.8% in two repeat runs) |
+| Median output tokens per answer | 132 | 6 |
+| Median time per answer | 4.4 s | 1.2 s |
 
-Both models were served from the same 4-bit weights format, on the same node, with the same vLLM settings and the
-same prompt. These are the results of one run on one dataset, not a benchmark.
-[Chapter 9](cookbook/09-merge-serve-and-compare.md) has the details, including what the fine-tuned model got
-worse at.
+Each column is the model at its best: the original with its reasoning step, the fine-tuned model answering
+directly. Without reasoning the original scores 65.4%. After a single pass of 74 minutes the fine-tuned model
+scores 89.2%.
+
+Both models were served in the same 4-bit weights format, on the same node, with the same vLLM settings and the
+same prompt. These are the results of one training run on one dataset, not a benchmark.
+[Chapter 9](cookbook/09-merge-serve-and-compare.md) has every number, including what the fine-tuned model got
+worse at: it should not be asked to reason.
 
 ## How it works
 
@@ -55,7 +60,7 @@ worse at.
 
 | Item | What this cookbook used | Cost |
 |---|---|---|
-| GPU node | 1 x `p6-b200.48xlarge` (8 x B200) from an [EC2 Capacity Block](https://aws.amazon.com/ec2/capacityblocks/); chapters 6 to 9 used about 2 hours 30 minutes of it | paid up front, not refundable. An 18-hour block was $2,080 in us-east-2 in December 2026 |
+| GPU node | 1 x `p6-b200.48xlarge` (8 x B200) from an [EC2 Capacity Block](https://aws.amazon.com/ec2/capacityblocks/); chapters 6 to 9 used about 5 hours of it | paid up front, not refundable. An 18-hour block was $2,080 in us-east-2 in December 2026 |
 | Image build | one 48-vCPU instance for 2 hours | about $20 |
 | Cluster | the inference sample's EKS cluster, NAT gateway and CPU node | about $0.36 an hour |
 | Storage | the weights in S3 (583 GiB), the training image in ECR (16.9 GB) | about $16 a month |
@@ -76,9 +81,9 @@ Capacity Block.
 | 4 | [Build the training image](cookbook/04-build-the-training-image.md) | NeMo AutoModel as an image in Amazon ECR | 2 h | no |
 | 5 | [Prepare the cluster and the jobs](cookbook/05-prepare-the-cluster-and-the-jobs.md) | the weights in S3, the cluster, the jobs' access tested | 1 h | no |
 | 6 | [Reserve the GPU node and warm up](cookbook/06-reserve-the-gpu-node-and-warm-up.md) | the node, with the weights on it and a passed warm-up | 30 min on the node | yes |
-| 7 | [Score the original model](cookbook/07-score-the-original-model.md) | the "before" score | 20 min | yes |
-| 8 | [Fine-tune](cookbook/08-fine-tune.md) | a LoRA adapter in S3 | 1 h 15 min | yes |
-| 9 | [Merge, serve and compare](cookbook/09-merge-serve-and-compare.md) | the fine-tuned model behind an API, the "after" score and the comparison | 30 min | yes |
+| 7 | [Score the original model](cookbook/07-score-the-original-model.md) | the "before" scores, with and without reasoning | 25 min | yes |
+| 8 | [Fine-tune](cookbook/08-fine-tune.md) | a LoRA adapter in S3 | 3 h 30 min | yes |
+| 9 | [Merge, serve and compare](cookbook/09-merge-serve-and-compare.md) | the fine-tuned model behind an API, the "after" score and the comparison | 25 min | yes |
 | 10 | [Clean up](cookbook/10-clean-up.md) | nothing left that costs money | 10 min | no |
 
 ## What is in this folder
@@ -104,7 +109,8 @@ Keep the chat format and change three things:
    format [chapter 2](cookbook/02-choose-the-use-case-and-prepare-the-data.md) describes.
 2. **The score.** `eval/score.py` decides when an answer is correct. Replace its rule with one that fits your
    task.
-3. **The number of steps.** One pass over the data is the number of training rows divided by 16. Set `TRAIN_STEPS`.
+3. **The number of steps.** One pass over the data is the number of training rows divided by 16. Set `TRAIN_STEPS`
+   to about three passes, and compare the score after each.
 
 Measure the original model on your task first (chapter 3). Fine-tuning helps when its mistakes follow a pattern
 that examples can teach.

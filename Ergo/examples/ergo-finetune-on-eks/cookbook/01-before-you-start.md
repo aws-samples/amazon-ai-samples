@@ -23,7 +23,7 @@ copies the weights to Amazon S3 and manages the GPU node. This sample adds the t
 | [10](10-clean-up.md) | Clean up | your machine | no |
 
 Chapters 2 to 5 exist so that the reserved time is spent on training, not on fixing setup. Chapters 6 to 9 took
-about 2 hours 30 minutes of GPU time here.
+about 5 hours of GPU time here.
 
 ## Decisions to make first
 
@@ -111,6 +111,6 @@ Fix any `MISSING` line or `WRONG ACCOUNT` before you go on.
   machine through `kubectl port-forward`.
 - **A GPU reservation is paid up front and can't be cancelled.** Do chapters 2 to 5 first. Each one ends with a
   check that tells you whether the next step is safe to start.
-- **What to expect.** In this cookbook's run, fine-tuning raised the share of correct labels from 82.6% to 87.1%
-  on 3,080 test messages, and made the answers about 9 times shorter. [Chapter 9](09-merge-serve-and-compare.md)
-  has the details.
+- **What to expect.** In this cookbook's run, fine-tuning raised the share of correct labels from 82.6% to about 93%
+  on 3,080 test messages, with answers of 6 tokens where the original model writes 132.
+  [Chapter 9](09-merge-serve-and-compare.md) has the details.

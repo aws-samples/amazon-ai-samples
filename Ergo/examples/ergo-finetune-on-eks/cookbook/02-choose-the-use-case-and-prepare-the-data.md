@@ -16,7 +16,7 @@ files that the later chapters train on and score with. Everything runs on your o
 - **A clear right answer.** Each message has one correct label, so an answer is right or wrong. No judgment is
   needed to score it.
 - **Room to improve.** Before fine-tuning, Ergo picks the right label for about 83% of the test messages (measured
-  in [chapter 3](03-measure-the-baseline.md)). Most of its mistakes are between labels that mean nearly the same
+  in [chapter 3](03-measure-the-baseline.md)), and only when it reasons first. Most of its mistakes are between labels that mean nearly the same
   thing, such as `card_arrival` and `card_delivery_estimate`. Which of the two applies is a convention of the
   dataset, and a convention is something training examples can teach.
 - **Short examples.** A message is one or two sentences and the answer is one label. Short examples keep GPU memory

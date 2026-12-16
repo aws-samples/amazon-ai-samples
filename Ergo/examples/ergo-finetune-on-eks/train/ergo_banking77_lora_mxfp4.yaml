@@ -16,13 +16,14 @@
 recipe: TrainFinetuneRecipeForNextTokenPrediction
 seed: 1234
 step_scheduler:
-  # 8 GPUs x 2 rows each = 16 rows per optimizer step. 600 steps is about one pass over the 9,497 training rows.
+  # 8 GPUs x 2 rows each = 16 rows per optimizer step. 600 steps is about one pass over the 9,497 training rows,
+  # so 1,800 steps is three passes.
   global_batch_size: 16
   local_batch_size: 2
-  max_steps: 600
+  max_steps: 1800
   num_epochs: null
-  ckpt_every_steps: 100
-  val_every_steps: 50
+  ckpt_every_steps: 300
+  val_every_steps: 300
   save_checkpoint_every_epoch: false
   validate_on_checkpoint: false
 dist_env:
