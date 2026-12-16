@@ -64,7 +64,7 @@ files are read from disk for the first time, at about 9 seconds for each of the 
 
 ## Step 3: Score the fine-tuned model
 
-The training answers hold a label and no reasoning, so score the fine-tuned model the way it was trained, with
+The training answers hold a label and no thinking, so score the fine-tuned model the way it was trained, with
 `--no-thinking`:
 
 ```bash
@@ -87,7 +87,7 @@ python eval/run_eval.py --data data/prepared/test.jsonl --out runs/fine-tuned \
 
 ## Step 4: Compare the two models
 
-Compare the fine-tuned model with the original at its best, which is the run with reasoning from chapter 7:
+Compare the fine-tuned model with the original at its best, which is the run with thinking on from chapter 7:
 
 ```bash
 python eval/compare.py --before runs/original --after runs/fine-tuned
@@ -111,11 +111,11 @@ python eval/compare.py --before runs/original --after runs/fine-tuned
 > `    5  balance_not_updated_after_bank_transfer  ->  pending_transfer`<br>
 > `    5  top_up_by_bank_transfer_charge  ->  transfer_fee_charged`
 
-To compare the two models without reasoning on either side, use `--before runs/original-no-thinking`.
+To compare the two models with thinking off on both sides, use `--before runs/original-no-thinking`.
 
-## Step 5 (optional): See what reasoning does to the fine-tuned model
+## Step 5 (optional): See what thinking does to the fine-tuned model
 
-Score the fine-tuned model once more, with reasoning left on:
+Score the fine-tuned model once more, with thinking left on:
 
 ```bash
 python eval/run_eval.py --data data/prepared/test.jsonl --out runs/fine-tuned-thinking \
@@ -135,7 +135,7 @@ python eval/run_eval.py --data data/prepared/test.jsonl --out runs/fine-tuned-th
 > `  "output_tokens": 1755008,`<br>
 > `  "estimated_cost_usd_this_run": 0.0`
 
-For 193 messages the model reasoned until it reached the output limit of 8,192 tokens and never gave a label. See
+For 193 messages the model kept thinking until it reached the output limit of 8,192 tokens and never gave a label. See
 "Reading the result".
 
 ## Validation
@@ -150,13 +150,13 @@ settings and the same prompt:
 
 | | Original | Fine-tuned, 600 steps (1 pass) | 1,200 steps (2 passes) | 1,800 steps (3 passes) |
 |---|---|---|---|---|
-| **With reasoning** | **82.6%** | 87.1% | 87.1% | 83.6% |
-| **Without reasoning** | 65.4% | 89.2% | 91.6% | **93.0%** |
-| Answers cut off at the output limit, with reasoning | 0 | 2 | 119 | 193 |
+| **Thinking on** | **82.6%** | 87.1% | 87.1% | 83.6% |
+| **Thinking off** | 65.4% | 89.2% | 91.6% | **93.0%** |
+| Answers cut off at the output limit, thinking on | 0 | 2 | 119 | 193 |
 
 The two numbers in bold are each model at its best:
 
-| | Original, with reasoning | Fine-tuned 1,800 steps, without reasoning |
+| | Original, thinking on | Fine-tuned 1,800 steps, thinking off |
 |---|---|---|
 | Correct labels | 2,545 (82.6%) | 2,863 (93.0%) |
 | Median output tokens per answer | 132 | 6 |
@@ -166,15 +166,15 @@ The two numbers in bold are each model at its best:
 - **The fine-tuned model is right more often: about 10 points, or 318 more messages in this run.** It fixed 403
   answers that the original got wrong and broke 85 that the original got right. If the two models were equally good, fixed and
   broken would be about equal. A gap this large (z = 14.4) is not chance.
-- **It no longer needs to reason.** The original model depends on its reasoning: without it, the score falls from
+- **It no longer needs to think first.** The original model depends on its thinking step: without it, the score falls from
   82.6% to 65.4%. The fine-tuned model gives the label directly, in 6 tokens, and is more accurate than the
-  original is with reasoning. That is about 95% fewer output tokens per answer (a median of 6 against 132) and
+  original is with thinking on. That is about 95% fewer output tokens per answer (a median of 6 against 132) and
   about 73% less time (1.2 s against 4.4 s). The same node therefore classifies several times more messages in an hour.
-- **More passes helped, without reasoning.** 89.2% after one pass, 91.6% after two, 93.0% after three. The last
+- **More passes helped, with thinking off.** 89.2% after one pass, 91.6% after two, 93.0% after three. The last
   step is small: about 1 point, close to the run-to-run noise below.
-- **Serve the fine-tuned model without reasoning.** The training answers contain no reasoning, and the longer the
+- **Serve the fine-tuned model with thinking off.** The training answers contain no thinking, and the longer the
   training, the worse the model handles a request that asks for it: after three passes, 193 of 3,080 answers ran to
-  the output limit without a label. If your application needs the reasoning, put reasoning into the training
+  the output limit without a label. If your application needs the thinking, put thinking text into the training
   answers; this cookbook didn't try that on this task.
 - **The mistakes that remain are between labels that overlap,** such as `verify_my_identity` and
   `unable_to_verify_identity`. No single mistake is common: the top one occurs 7 times in 3,080. The original's top
@@ -183,7 +183,7 @@ The two numbers in bold are each model at its best:
   `runs/fine-tuned/predictions.jsonl` before you rely on the model.
 
 **How much a score moves between runs.** The scoring script doesn't set a temperature, so a model can answer the
-same message differently in two runs. Without reasoning, three scoring runs of the 1,800-step model gave 93.0%,
+same message differently in two runs. With thinking off, three scoring runs of the 1,800-step model gave 93.0%,
 92.4% and 92.8%, and two runs of the 1,200-step model gave 91.6% and 91.9%. The tables above show the first run of
 each. Treat differences under 1 point as noise, and read the 1,800-step result as "about 93%".
 
@@ -229,7 +229,7 @@ the messages that changed between the runs is a sharper test, because the messag
 both get wrong, drop out. `z` is the gap between fixed and broken divided by the square root of their sum.
 
 **Using the fine-tuned model from an application.** The server speaks the OpenAI Chat Completions API. Send the
-same system prompt as in training, and switch reasoning off for each request with
+same system prompt as in training, and switch thinking off for each request with
 `extra_body={"chat_template_kwargs": {"enable_thinking": False}}` in the OpenAI SDK, as `eval/run_eval.py` does.
 The inference sample's [chapter 8](../../ergo-on-eks/cookbook/08-use-ergo-from-your-application.md) shows how
 applications in the cluster reach a model server.
@@ -245,6 +245,6 @@ run `merge` again on the new node.
 | The merge stops with `adapter module ... is not one this script can merge` | the adapter was trained on the routed experts | train with this sample's recipe |
 | `serve-merged` pod stays `Pending` | the merge job or a training job is still installed | `scripts/finetune.sh status --account $A`, then `stop` it |
 | The fine-tuned score equals the original's | vLLM is serving the original weights | check that you ran `serve-merged`, not `serve-original`; `kubectl -n ergo-demo get deploy ergo-ft-serve-llm -o yaml \| grep -B1 -A3 'mountPath: /models'` shows `subPath: merged` when the merged weights are served |
-| The scoring run is slow and `cut_off_by_output_limit` is high | the fine-tuned model was asked to reason | add `--no-thinking` |
+| The scoring run is slow and `cut_off_by_output_limit` is high | the fine-tuned model was asked to think | add `--no-thinking` |
 | `update_lost_to_rounding_max` is near 1 | the update is too small for BF16 | train with a higher learning rate or for more steps |
 | `compare.py` says the runs have no rows in common | the two runs used different data files | score both with `data/prepared/test.jsonl` |

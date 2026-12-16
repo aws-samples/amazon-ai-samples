@@ -3,7 +3,7 @@
 previous: [6. Reserve the GPU node and warm up](06-reserve-the-gpu-node-and-warm-up.md) · next: [8. Fine-tune](08-fine-tune.md)
 
 This chapter measures the "before" numbers: the original 4-bit weights, served by vLLM on the GPU node, scored on
-the 3,080 test messages. It scores them twice, with Ergo's reasoning step and without it.
+the 3,080 test messages. It scores them twice, with Ergo's thinking on and with it off.
 [Chapter 9](09-merge-serve-and-compare.md) repeats the same steps on the fine-tuned weights, so the numbers differ
 only in the weights.
 
@@ -78,9 +78,9 @@ python eval/run_eval.py --data data/prepared/test.jsonl --out runs/original \
 > `  "output_tokens": 775709,`<br>
 > `  "estimated_cost_usd_this_run": 0.0`
 
-## Step 4: Score again without the reasoning step
+## Step 4: Score again with thinking off
 
-Ergo reasons before it answers. `--no-thinking` asks the server to skip that step, so the model starts its answer
+Ergo thinks before it answers. `--no-thinking` asks the server to skip that step, so the model starts its answer
 at once. Use another `--out` folder:
 
 ```bash
@@ -119,14 +119,14 @@ The chapter is done when `runs/original/summary.json` and `runs/original-no-thin
 
 | Original model | Correct labels, of 3,080 | Median output tokens | Median time per answer |
 |---|---|---|---|
-| With reasoning | 2,545 (82.6%) | 132 | 4.4 s |
-| Without reasoning | 2,013 (65.4%) | 6 | 1.1 s |
+| Thinking on | 2,545 (82.6%) | 132 | 4.4 s |
+| Thinking off | 2,013 (65.4%) | 6 | 1.1 s |
 
 - **82.6% is the number to beat.** It is the original model at its best. Amazon Bedrock gave 82.8% in chapter 3,
   so the 4-bit weights on your own server behave like the managed model on this task.
-- **The original model needs its reasoning.** Without it, the score drops by 17 points, and 62 answers are not a
+- **The original model needs its thinking step.** Without it, the score drops by 17 points, and 62 answers are not a
   label at all: some repeat a label twice or add a sentence.
-- **Reasoning costs time.** With it, the model writes about 250 output tokens per message (775,709 for 3,080) for
+- **Thinking costs time.** With it, the model writes about 250 output tokens per message (775,709 for 3,080) for
   a label of about 5 tokens, and the median answer takes 4 times as long.
 
 ## What was created
@@ -135,7 +135,7 @@ The chapter is done when `runs/original/summary.json` and `runs/original-no-thin
 |---|---|
 | `runs/original/predictions.jsonl` | one line per message: the answer, the correct label, tokens, time and the score |
 | `runs/original/summary.json` | the score and token totals |
-| `runs/original-no-thinking/` | the same two files for the run without reasoning |
+| `runs/original-no-thinking/` | the same two files for the run with thinking off |
 
 ## How it works
 
@@ -147,9 +147,12 @@ filled.
 **48 requests at a time.** vLLM batches requests that arrive together, so sending 48 at once finishes much sooner
 than the script's default of 8.
 
-**Thinking.** Ergo reasons before it answers, and vLLM returns the reasoning and the answer in separate fields.
+**Thinking.** Ergo thinks before it answers, and vLLM returns the thinking and the answer in separate fields.
 The script scores the answer field only. `--no-thinking` sets `enable_thinking` to false in Ergo's chat template,
 which makes the prompt end where the answer begins. It is meant for your own vLLM server.
+This is the only switch that changes how much Ergo thinks. The `reasoning_effort` setting of the API is accepted,
+but the [model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html) says
+that it doesn't change how much the model reasons, so the scripts here don't rely on it.
 Chapter 9 shows why this setting matters for the fine-tuned model.
 
 ## Troubleshooting
@@ -160,4 +163,4 @@ Chapter 9 shows why this setting matters for the fine-tuned model.
 | The pod stays `Pending` | a training job or the warm-up still holds the GPUs | `scripts/finetune.sh status --account $A`, then `stop` what is left |
 | `curl` can't connect | the port-forward stopped | run the `kubectl port-forward` line again; check `/tmp/ergo-port-forward.log` |
 | `errors` is above 0 with `APIConnectionError` | the port-forward dropped during the run | start it again and run the same `run_eval.py` command; answered rows are kept |
-| Every `"prediction"` is empty | the model's text landed in the reasoning field and the answer field stayed empty, which happens when the output limit cuts the reasoning off | keep `--max-tokens` at its default of 8192 |
+| Every `"prediction"` is empty | the model's text landed in the reasoning field and the answer field stayed empty, which happens when the output limit cuts the thinking off | keep `--max-tokens` at its default of 8192 |

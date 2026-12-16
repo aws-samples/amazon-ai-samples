@@ -33,7 +33,7 @@ The score is the percentage of correct answers. Two more numbers are worth readi
 | Number | What it tells you |
 |---|---|
 | `not_a_label` | how many answers were not one of the 77 labels at all |
-| `output_tokens` | how much the model wrote, reasoning included. It drives the time and cost of each answer |
+| `output_tokens` | how much the model wrote, thinking included. It drives the time and cost of each answer |
 
 ## Step 1: Run the scorer's tests
 
@@ -116,8 +116,8 @@ The chapter is done when the summary shows `"rows": 3080` and `"errors": 0`.
   It picks a neighbouring label: `get_physical_card` where the dataset says `order_physical_card`, for example.
   The label names alone don't say where the dataset draws that line. Training examples do, which is why this task
   suits fine-tuning.
-- **Ergo reasons before it answers.** The median answer used 126 output tokens for a label of about 5 tokens. The
-  rest is reasoning, which you pay for and wait for.
+- **Ergo thinks before it answers.** The median answer used 126 output tokens for a label of about 5 tokens. The
+  rest is thinking, which you pay for and wait for.
 
 These numbers are observations from one run, given so that you can tell whether your own run behaves normally. They
 are not a benchmark.
@@ -153,5 +153,5 @@ the 4-bit one that this cookbook fine-tunes. To compare like with like, chapter 
 | Every request fails with `PermissionDeniedError 403` or `NotFoundError 404` | the account has no access to Ergo, or the model ID or Region is wrong | see [step 1.2 of the Ergo guide](../../../README.md#12-iam-permissions); use `global.amazon.ergo-1.0` |
 | Requests fail with `AuthenticationError 401` part-way through | the short-term key or the profile's sign-in expired | sign in again and run the same command; answered rows are kept |
 | `errors` is above 0 with `RateLimitError` | Bedrock is throttling | run the same command again with `--concurrency 4`; answered rows are kept |
-| `cut_off_by_output_limit` is high | the output limit is too small for Ergo's reasoning | keep `--max-tokens` at 8192 or higher |
+| `cut_off_by_output_limit` is high | the output limit is too small for Ergo's thinking | keep `--max-tokens` at 8192 or higher |
 | `Estimated cost ... passed --max-cost` | the cost limit was reached | raise `--max-cost` and run again; answered rows are kept |

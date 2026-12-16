@@ -140,7 +140,7 @@ copies it from S3 to `/work/data` on the node.
 two small matrices and trains only those. The 256 routed experts in each layer are left alone, which is what lets
 chapter 9 merge the adapter back into the weights.
 
-**What the model learns to write.** The training answers hold a label and no reasoning. The model therefore
+**What the model learns to write.** The training answers hold a label and no thinking. The model therefore
 learns to answer directly, which decides how you should serve it; see chapter 9.
 
 **What the loss is measured on.** Only the answer. A step holds about 9,300 tokens, nearly all of them the prompt

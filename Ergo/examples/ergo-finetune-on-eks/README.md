@@ -22,17 +22,17 @@ The cookbook's task is sorting a customer's banking message into one of 77 inten
 | Median output tokens per answer | 132 | 6 |
 | Median time per answer | 4.4 s | 1.2 s |
 
-Along with the gain in correct answers, the fine-tuned model answers directly, with no reasoning step: about 95%
+Along with the gain in correct answers, the fine-tuned model answers directly, with no thinking step: about 95%
 fewer output tokens per answer (a median of 6 against 132) and about 73% less time (1.2 s against 4.4 s).
 
-Each column is the model at its best: the original with its reasoning step, the fine-tuned model answering
-directly. Without reasoning the original scores 65.4%. After a single pass of 74 minutes the fine-tuned model
+Each column is the model at its best: the original with its thinking step, the fine-tuned model answering
+directly. With thinking off the original scores 65.4%. After a single pass of 74 minutes the fine-tuned model
 scores 89.2%.
 
 Both models were served in the same 4-bit weights format, on the same node, with the same vLLM settings and the
 same prompt. These are the results of one training run on one dataset, not a benchmark.
 [Chapter 9](cookbook/09-merge-serve-and-compare.md) has every number, including what the fine-tuned model got
-worse at: it should not be asked to reason.
+worse at: it should not be asked to think.
 
 ## What kind of fine-tuning this is
 
@@ -108,7 +108,7 @@ Capacity Block.
 | 4 | [Build the training image](cookbook/04-build-the-training-image.md) | NeMo AutoModel as an image in Amazon ECR | 2 h | no |
 | 5 | [Prepare the cluster and the jobs](cookbook/05-prepare-the-cluster-and-the-jobs.md) | the weights in S3, the cluster, the jobs' access tested | 1 h | no |
 | 6 | [Reserve the GPU node and warm up](cookbook/06-reserve-the-gpu-node-and-warm-up.md) | the node, with the weights on it and a passed warm-up | 30 min on the node | yes |
-| 7 | [Score the original model](cookbook/07-score-the-original-model.md) | the "before" scores, with and without reasoning | 25 min | yes |
+| 7 | [Score the original model](cookbook/07-score-the-original-model.md) | the "before" scores, with thinking on and off | 25 min | yes |
 | 8 | [Fine-tune](cookbook/08-fine-tune.md) | a LoRA adapter in S3 | 3 h 30 min | yes |
 | 9 | [Merge, serve and compare](cookbook/09-merge-serve-and-compare.md) | the fine-tuned model behind an API, the "after" score and the comparison | 25 min | yes |
 | 10 | [Clean up](cookbook/10-clean-up.md) | nothing left that costs money | 10 min | no |

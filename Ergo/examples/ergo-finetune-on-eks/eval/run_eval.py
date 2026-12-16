@@ -105,10 +105,10 @@ def main() -> None:
     parser.add_argument("--api-key-env", help="environment variable that holds the API key")
     parser.add_argument("--limit", type=int, help="score only the first N rows")
     parser.add_argument("--concurrency", type=int, default=8)
-    parser.add_argument("--max-tokens", type=int, default=8192, help="output limit; Ergo's reasoning counts toward it")
+    parser.add_argument("--max-tokens", type=int, default=8192, help="output limit; Ergo's thinking counts toward it")
     parser.add_argument("--reasoning-effort", default="medium", help="low|medium|high|xhigh|max, or '' to omit")
     parser.add_argument("--no-thinking", action="store_true",
-                        help="self-hosted vLLM only: answer without a reasoning step (chat template enable_thinking=false)")
+                        help="self-hosted vLLM only: answer without a thinking step (chat template enable_thinking=false)")
     parser.add_argument("--max-attempts", type=int, default=5)
     parser.add_argument("--timeout", type=float, default=600)
     parser.add_argument("--price-in", type=float, default=1.00, help="USD per 1M input tokens, for the cost estimate")
