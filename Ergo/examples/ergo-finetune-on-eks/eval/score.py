@@ -1,68 +1,51 @@
 #!/usr/bin/env python3
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-"""Score generated Cypher queries against reference queries, as text.
+"""Score a model's intent label against the correct label.
 
-Two numbers per answer:
+One number per answer:
 
-  exact       1 if the answer equals the reference after normalizing, else 0
-  similarity  0 to 1: how much of the two token sequences is the same (difflib ratio)
+  exact   1 if the answer is the correct label after normalizing, else 0
 
-Normalizing removes differences that don't change a query: a Markdown code fence, a trailing semicolon, runs of
-spaces and line breaks, the case of text outside quoted strings, and the choice of quote character.
+Normalizing removes differences that don't change which label was meant: a Markdown code fence, surrounding
+quotes or backticks, spaces and line breaks around the label, and letter case. Anything else, such as a
+sentence that contains the label, counts as wrong: the task asks for the label and nothing else.
 
-This is a text comparison. Two different queries can both be correct, so `exact` undercounts correct answers.
 It is the same for every model you score, which is what a before-and-after comparison needs.
 """
 
 from __future__ import annotations
 
-import difflib
 import re
 
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*\n(.*?)\n?```\s*$", re.S)
-_STRING = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
-_TOKEN = re.compile(r"\"(?:[^\"\\]|\\.)*\"|[A-Za-z_][A-Za-z_0-9]*|\d+(?:\.\d+)?|<>|<=|>=|=~|->|<-|[^\sA-Za-z_0-9]")
 
 
-def normalize(query: str) -> str:
-    """Return the query in a canonical text form."""
-    text = query.strip()
+def normalize(answer: str) -> str:
+    """Return the answer in a canonical text form."""
+    text = answer.strip()
     fenced = _FENCE.match(text)
     if fenced:
-        text = fenced.group(1).strip()
-    text = text.rstrip(";").strip()
-
-    parts, last = [], 0
-    for match in _STRING.finditer(text):
-        parts.append(text[last : match.start()].lower())  # outside strings: case doesn't matter in this comparison
-        inner = re.sub(r"\\(['\"])", r"\1", match.group(0)[1:-1])  # drop the escape before a quote character
-        parts.append('"' + inner.replace('"', '\\"') + '"')  # inside strings: keep case, one quote style
-        last = match.end()
-    parts.append(text[last:].lower())
-    return " ".join("".join(parts).split())
+        text = fenced.group(1)
+    return " ".join(text.strip().strip("`'\"").lower().split())
 
 
-def tokens(query: str) -> list[str]:
-    return _TOKEN.findall(normalize(query))
+def labels_in_prompt(messages: list[dict]) -> set[str]:
+    """The labels listed after 'Labels:' in the system prompt, normalized. Empty if there is no such list."""
+    for message in messages:
+        if message["role"] == "system" and "Labels:\n" in message["content"]:
+            listed = message["content"].split("Labels:\n", 1)[1]
+            return {normalize(line) for line in listed.splitlines() if line.strip()}
+    return set()
 
 
 def score(prediction: str, reference: str) -> dict:
-    """Score one answer against its reference."""
-    pred, ref = tokens(prediction), tokens(reference)
-    return {
-        "exact": int(pred == ref and bool(ref)),
-        "similarity": round(difflib.SequenceMatcher(None, pred, ref, autojunk=False).ratio(), 4),
-    }
+    """Score one answer against the correct label."""
+    return {"exact": int(normalize(prediction) == normalize(reference) and bool(reference.strip()))}
 
 
 def summarize(scores: list[dict]) -> dict:
-    """Average a list of scores. `exact` is a percentage."""
+    """Count a list of scores. `exact_pct` is a percentage."""
     n = len(scores)
-    if n == 0:
-        return {"rows": 0, "exact_pct": 0.0, "similarity": 0.0}
-    return {
-        "rows": n,
-        "exact_pct": round(100 * sum(s["exact"] for s in scores) / n, 1),
-        "similarity": round(sum(s["similarity"] for s in scores) / n, 4),
-    }
+    correct = sum(s["exact"] for s in scores)
+    return {"rows": n, "correct": correct, "exact_pct": round(100 * correct / n, 1) if n else 0.0}

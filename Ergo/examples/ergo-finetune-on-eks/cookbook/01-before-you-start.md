@@ -10,22 +10,27 @@ copies the weights to Amazon S3 and manages the GPU node. This sample adds the t
 
 ## The plan
 
-| Chapter | What you do | Where it runs | GPU cost |
+| Chapter | What you do | Where it runs | Needs the GPU node |
 |---|---|---|---|
-| 2 | Choose a task and prepare the data | your machine | none |
-| 3 | Score Ergo on the task before any training | your machine, calling Amazon Bedrock | none |
-| 4 | Build the training image and rehearse every step on a small stand-in model | one small GPU instance | about $30 |
-| 5 | Put the weights in S3, create the cluster, test the jobs without a GPU | your machine and the cluster | none |
-| later | Fine-tune, merge, serve and score the full model | the reserved GPU node | one 24-hour reservation |
+| [2](02-choose-the-use-case-and-prepare-the-data.md) | Choose a task and prepare the data | your machine | no |
+| [3](03-measure-the-baseline.md) | Score Ergo on the task before any training | your machine, calling Amazon Bedrock | no |
+| [4](04-build-the-training-image.md) | Build the training image | one EC2 instance, about 2 hours | no |
+| [5](05-prepare-the-cluster-and-the-jobs.md) | Put the weights in S3, create the cluster, test the jobs' access | your machine and the cluster | no |
+| [6](06-reserve-the-gpu-node-and-warm-up.md) | Reserve the GPU node and run a 3-minute warm-up on it | the GPU node | yes |
+| [7](07-score-the-original-model.md) | Score the original model: the "before" number | the GPU node | yes |
+| [8](08-fine-tune.md) | Fine-tune | the GPU node | yes |
+| [9](09-merge-serve-and-compare.md) | Merge the adapter, serve the fine-tuned model, score it and compare | the GPU node | yes |
+| [10](10-clean-up.md) | Clean up | your machine | no |
 
-Chapters 2 to 5 exist so that the reserved day is spent on training, not on fixing setup.
+Chapters 2 to 5 exist so that the reserved time is spent on training, not on fixing setup. Chapters 6 to 9 took
+about 2 hours 30 minutes of GPU time here.
 
 ## Decisions to make first
 
 | Decision | This cookbook uses | Why it matters |
 |---|---|---|
 | Model build | `Amazon-FMR/Ergo` (MXFP4, 4-bit, 626 GB) | The smallest build. It fits on one node with 8 GPUs. |
-| Training method | LoRA on the attention and dense feed-forward layers | Those layers are stored as BF16, so the adapter can be merged into them and vLLM can serve the result. [Chapter 4](04-build-the-training-image-and-rehearse.md) explains the choice. |
+| Training method | LoRA on the attention and dense feed-forward layers | Those layers are stored as BF16, so the adapter can be merged into them and vLLM can serve the result. [Chapter 4](04-build-the-training-image.md) explains the choice. |
 | Training code | [NVIDIA NeMo AutoModel](https://github.com/NVIDIA-NeMo/Automodel) at one pinned commit | It has a recipe for the 4-bit Ergo weights. |
 | GPU instance | `p6-b200.48xlarge` (8 NVIDIA B200) | The instance type the NeMo recipe and the inference sample were measured on. |
 | Region | `us-east-2` | The cluster, the weights bucket, the image and the GPU reservation must be in one Region. Pick a Region that has GPU reservations on offer; the inference sample's chapter 5 shows how to look. |
@@ -37,6 +42,7 @@ Install these on the machine you work from. A laptop is enough.
 | Tool | Used for |
 |---|---|
 | `python3` (3.10 or later) | data preparation, scoring and the tests |
+| `git` | gets this repository |
 | `aws` (version 2) | every AWS call |
 | `eksctl` | the cluster and the job's IAM role. It must support Kubernetes 1.35; this cookbook used 0.234.0 |
 | `kubectl` | talks to the cluster |
@@ -105,3 +111,6 @@ Fix any `MISSING` line or `WRONG ACCOUNT` before you go on.
   machine through `kubectl port-forward`.
 - **A GPU reservation is paid up front and can't be cancelled.** Do chapters 2 to 5 first. Each one ends with a
   check that tells you whether the next step is safe to start.
+- **What to expect.** In this cookbook's run, fine-tuning raised the share of correct labels from 82.6% to 87.1%
+  on 3,080 test messages, and made the answers about 9 times shorter. [Chapter 9](09-merge-serve-and-compare.md)
+  has the details.

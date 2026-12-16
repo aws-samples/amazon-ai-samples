@@ -3,8 +3,8 @@
 """Build a small random Ergo checkpoint in the layout of the 4-bit release, with the real tokenizer files.
 
 The result has 4 layers and about 276 million parameters. Its routed experts are stored as MXFP4 codes and
-scales, split over two files, like the release. It is for rehearsing the training, merge and serving steps;
-its weights are random, so its answers are noise.
+scales, split over two files, like the release. It is for the warm-up job (scripts/finetune.sh warmup),
+a short training run that checks the GPU node, the image and the checkpoint copy. Its weights are random.
 
 Run it inside the training image, from /opt/Automodel: it uses NeMo AutoModel's quantizer and one helper from
 that project's unit tests.

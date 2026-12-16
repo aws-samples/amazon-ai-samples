@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-"""Turn the text-to-Cypher dataset into chat-format files for fine-tuning and scoring.
+"""Turn the Banking77 dataset into chat-format files for fine-tuning and scoring.
 
-Reads neo4j/text2cypher-2024v1 from Hugging Face (Apache-2.0) and writes four JSON Lines files:
+Reads PolyAI/banking77 from Hugging Face (CC-BY-4.0) and writes three JSON Lines files:
 
   train.jsonl       training rows
   validation.jsonl  rows held out of the training split, for the loss during training
-  test.jsonl        the dataset's whole test split
-  test_eval.jsonl   a fixed sample of the test rows that name a Neo4j demo database, used for the
-                    before-and-after score (eval/execution_score.py runs those queries)
+  test.jsonl        the dataset's whole test split, used for the before-and-after score
 
-The dataset repeats some test prompts in its training split. Training on them would inflate the score, so any
-training row whose schema and question also appear in the test split is dropped.
+Any training row whose message also appears in the test split is dropped, so the model is never trained on a
+message it is later scored on.
 
-Each line is {"id", "data_source", "database", "messages"}. `messages` is a chat: a system prompt with the task,
-a user turn with the graph schema and the question, and an assistant turn with the reference Cypher query.
+Each line is {"id", "data_source", "messages"}. `messages` is a chat: a system prompt with the task and the list
+of labels, a user turn with the customer's message, and an assistant turn with the correct label.
 The same seed always gives the same files; the script prints a SHA-256 of each file so you can check.
 
-usage: prepare_dataset.py --out <folder> [--eval-rows 600] [--validation-rows 500] [--seed 1234]
+usage: prepare_dataset.py --out <folder> [--validation-rows 500] [--seed 1234]
 """
 
 from __future__ import annotations
@@ -29,67 +27,66 @@ import json
 import random
 from pathlib import Path
 
-DATASET = "neo4j/text2cypher-2024v1"
+DATASET = "PolyAI/banking77"
 
-SYSTEM_PROMPT = (
-    "You write Cypher queries for a Neo4j graph database. Use only the node labels, relationship types and "
-    "properties in the schema. Reply with one Cypher query and nothing else: no explanation and no code fence."
+INSTRUCTION = (
+    "Classify the customer's banking message by intent. Reply with exactly one label from the list and nothing else."
 )
 
 
-def to_chat(row: dict) -> dict:
+def system_prompt(labels: list[str]) -> str:
+    return INSTRUCTION + "\n\nLabels:\n" + "\n".join(labels)
+
+
+def to_chat(split: str, index: int, row: dict, labels: list[str], system: str) -> dict:
     """One dataset row as a chat example."""
-    user = f"Schema:\n{row['schema'].strip()}\n\nQuestion: {row['question'].strip()}"
     return {
-        "id": row["instance_id"],
-        "data_source": row["data_source"],
-        "database": row["database_reference_alias"],
+        "id": f"banking77-{split}-{index}",
+        "data_source": "banking77",
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user},
-            {"role": "assistant", "content": row["cypher"].strip()},
+            {"role": "system", "content": system},
+            {"role": "user", "content": row["text"]},
+            {"role": "assistant", "content": labels[row["label"]]},
         ],
     }
 
 
+def message_key(chat: dict) -> str:
+    return chat["messages"][1]["content"].strip().lower()
+
+
 def write_jsonl(path: Path, rows: list[dict]) -> str:
-    """Write rows as JSON Lines and return the file's SHA-256."""
-    text = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows)
+    text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
     path.write_text(text, encoding="utf-8")
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--out", required=True, type=Path, help="folder for the output files")
-    parser.add_argument("--eval-rows", type=int, default=600, help="rows sampled for scoring, from test rows with a demo database")
-    parser.add_argument("--validation-rows", type=int, default=500, help="rows held out of the training split")
+    parser.add_argument("--out", required=True, type=Path, help="folder to write the files to")
+    parser.add_argument("--validation-rows", type=int, default=500)
     parser.add_argument("--seed", type=int, default=1234)
-    parser.add_argument("--cache-dir", type=Path, default=None, help="Hugging Face cache folder")
     args = parser.parse_args()
 
     from datasets import load_dataset  # imported here so --help works without the package
 
-    dataset = load_dataset(DATASET, cache_dir=str(args.cache_dir) if args.cache_dir else None)
-    train = sorted((to_chat(row) for row in dataset["train"]), key=lambda r: r["id"])
-    test = sorted((to_chat(row) for row in dataset["test"]), key=lambda r: r["id"])
+    dataset = load_dataset(DATASET)
+    labels = dataset["train"].features["label"].names
+    system = system_prompt(labels)
+    train = [to_chat("train", i, row, labels, system) for i, row in enumerate(dataset["train"])]
+    test = [to_chat("test", i, row, labels, system) for i, row in enumerate(dataset["test"])]
 
-    # Keep the test split as it is, and drop training rows that have the same prompt as a test row.
-    test_prompts = {row["messages"][1]["content"] for row in test}
-    before = len(train)
-    train = [row for row in train if row["messages"][1]["content"] not in test_prompts]
-    print(f"dropped {before - len(train)} training rows whose prompt is also in the test split")
-
-    rng = random.Random(args.seed)
-    rng.shuffle(train)
-    validation, train = train[: args.validation_rows], train[args.validation_rows :]
-    with_database = [row for row in test if row["database"]]  # only these can be scored by running the query
-    test_eval = sorted(rng.sample(with_database, args.eval_rows), key=lambda r: r["id"])
+    test_messages = {message_key(chat) for chat in test}
+    kept = [chat for chat in train if message_key(chat) not in test_messages]
+    print(f"dropped {len(train) - len(kept)} training rows whose message is also in the test split")
+    random.Random(args.seed).shuffle(kept)
+    validation, train = kept[: args.validation_rows], kept[args.validation_rows :]
 
     args.out.mkdir(parents=True, exist_ok=True)
-    for name, rows in [("train", train), ("validation", validation), ("test", test), ("test_eval", test_eval)]:
+    for name, rows in (("train", train), ("validation", validation), ("test", test)):
         digest = write_jsonl(args.out / f"{name}.jsonl", rows)
-        print(f"{name + '.jsonl':<18}{len(rows):>7} rows  sha256 {digest[:16]}")
+        print(f"{name + '.jsonl':<18}{len(rows):>6} rows  sha256 {digest}")
+    print(f"{len(labels)} labels")
 
 
 if __name__ == "__main__":

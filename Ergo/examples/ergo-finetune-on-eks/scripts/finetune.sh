@@ -51,12 +51,12 @@ common=(--namespace "$NAMESPACE"
   --set "image.repository=$IMAGE_REPO" --set "image.tag=$FINETUNE_IMAGE_TAG"
   --set "serviceAccountName=$FINETUNE_SERVICE_ACCOUNT"
   --set "s3.weightsUri=$WEIGHTS_URI" --set "s3.workUri=$WORK_URI"
-  --set-file "files.recipe=train/ergo_cypher_lora_mxfp4.yaml"
+  --set-file "files.recipe=train/ergo_banking77_lora_mxfp4.yaml"
   --set-file "files.mergeAdapter=train/merge_adapter.py"
-  --set-file "files.makeTinyCheckpoint=train/rehearsal/make_tiny_checkpoint.py")
+  --set-file "files.makeTinyCheckpoint=train/make_tiny_checkpoint.py")
 warmup_values=(--set workload=train --set train.tiny=true --set train.run=warmup --set train.maxSteps=40
   --set train.checkpointEverySteps=20 --set train.validateEverySteps=20)
-train_values=(--set workload=train --set "train.run=$TRAIN_RUN" --set "train.maxSteps=$TRAIN_STEPS"
+train_values=(--set workload=train --set "train.run=$TRAIN_RUN" --set "train.dataFile=$TRAIN_DATA_FILE" --set "train.validationFile=$TRAIN_VALIDATION_FILE" --set "train.maxSteps=$TRAIN_STEPS"
   --set "train.checkpointEverySteps=$TRAIN_CHECKPOINT_EVERY" --set "train.validateEverySteps=$TRAIN_CHECKPOINT_EVERY"
   --set-string "train.learningRate=$TRAIN_LEARNING_RATE" --set "train.rowsPerGpu=$TRAIN_ROWS_PER_GPU")
 if [ -n "$TRAIN_EXTRA_ARGS" ]; then
@@ -64,7 +64,7 @@ if [ -n "$TRAIN_EXTRA_ARGS" ]; then
 fi
 serve_values=(--set workload=serve)
 [ -n "$GPU_VLLM_IMAGE_REPO" ] && serve_values+=(--set "serve.image.repository=$GPU_VLLM_IMAGE_REPO")
-merge_values=(--set workload=merge --set "merge.run=$TRAIN_RUN" --set "merge.checkpoint=$MERGE_CHECKPOINT")
+merge_values=(--set workload=merge --set "merge.run=$TRAIN_RUN" --set "merge.checkpoint=$MERGE_CHECKPOINT" --set "merge.replace=$MERGE_REPLACE")
 
 if [ "$CMD" = "dry-run" ]; then
   check() { if command -v kubeconform >/dev/null 2>&1; then kubeconform -strict -summary -; else grep -c '^kind:' | sed 's/$/ objects rendered (install kubeconform to validate them)/'; fi; }
@@ -95,7 +95,7 @@ fresh_install() { # <release> <helm values...>
 case "$CMD" in
   prep)
     command -v eksctl >/dev/null 2>&1 || die "missing tool: eksctl"
-    for f in train.jsonl validation.jsonl; do [ -f "data/prepared/$f" ] || die "data/prepared/$f is missing. Run cookbook chapter 2 first."; done
+    for f in "$TRAIN_DATA_FILE" "$TRAIN_VALIDATION_FILE"; do [ -f "data/prepared/$f" ] || die "data/prepared/$f is missing. Run cookbook chapter 2 first."; done
     mkdir -p .rendered
     # shellcheck disable=SC2016
     envsubst '${CLUSTER_NAME} ${AWS_REGION} ${NAMESPACE} ${FINETUNE_SERVICE_ACCOUNT} ${ERGO_WEIGHTS_BUCKET} ${ERGO_WEIGHTS_PREFIX} ${FINETUNE_PREFIX}' \
@@ -108,8 +108,7 @@ case "$CMD" in
     if [ "$(aws eks list-pod-identity-associations --cluster-name "$CLUSTER_NAME" --namespace "$NAMESPACE" --service-account "$FINETUNE_SERVICE_ACCOUNT" --query 'length(associations)' --output text)" = "0" ]; then
       eksctl create podidentityassociation -f .rendered/finetune.yaml
     else echo "Pod identity for $NAMESPACE/$FINETUNE_SERVICE_ACCOUNT already exists"; fi
-    aws s3 cp data/prepared/train.jsonl "${WORK_URI}data/train.jsonl" --only-show-errors
-    aws s3 cp data/prepared/validation.jsonl "${WORK_URI}data/validation.jsonl" --only-show-errors
+    for f in "$TRAIN_DATA_FILE" "$TRAIN_VALIDATION_FILE"; do aws s3 cp "data/prepared/$f" "${WORK_URI}data/$f" --only-show-errors; done
     aws s3 ls "${WORK_URI}data/" ;;
   prep-check)
     pod=ergo-ft-access-check

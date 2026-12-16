@@ -4,64 +4,62 @@
 
 import pytest
 
-from score import normalize, score, summarize
+from score import labels_in_prompt, normalize, score, summarize
 
-REF = "MATCH (p:Person)-[:ACTED_IN]->(m:Movie) WHERE m.title = 'The Matrix' RETURN p.name LIMIT 5"
+REF = "card_arrival"
 
 
-def test_reference_scores_full_marks():
-    assert score(REF, REF) == {"exact": 1, "similarity": 1.0}
+def test_the_correct_label_scores_full_marks():
+    assert score(REF, REF) == {"exact": 1}
 
 
 @pytest.mark.parametrize(
     "same",
-    [
-        REF + ";",
-        "```cypher\n" + REF + "\n```",
-        "```\n" + REF + "\n```",
-        REF.replace(" WHERE", "\n  WHERE").replace(" RETURN", "\nRETURN"),
-        REF.replace("MATCH", "match").replace("RETURN", "return").replace("LIMIT", "limit"),
-        REF.replace("'The Matrix'", '"The Matrix"'),
-        "  " + REF + "  \n",
-    ],
+    ["  card_arrival \n", "`card_arrival`", '"card_arrival"', "'card_arrival'", "```\ncard_arrival\n```",
+     "```text\ncard_arrival\n```", "Card_Arrival", "CARD_ARRIVAL"],
 )
-def test_differences_that_do_not_change_the_query_still_match(same):
+def test_differences_that_do_not_change_the_label_still_match(same):
     assert score(same, REF)["exact"] == 1
 
 
 @pytest.mark.parametrize(
-    "wrong",
-    [
-        "MATCH (p:Person) RETURN p.name",
-        REF.replace("'The Matrix'", "'the matrix'"),  # text inside a string is case-sensitive
-        REF.replace("LIMIT 5", "LIMIT 50"),
-        REF.replace("ACTED_IN", "DIRECTED"),
-        "I can't write that query.",
-        "",
-    ],
+    "different",
+    ["card_delivery_estimate", "card arrival", "card_arrival.", "The label is card_arrival", "card_arrival\ncard_linking", ""],
 )
-def test_wrong_answers_do_not_match(wrong):
-    assert score(wrong, REF)["exact"] == 0
+def test_anything_else_is_wrong(different):
+    assert score(different, REF)["exact"] == 0
 
 
-def test_similarity_orders_answers_by_closeness():
-    near = score(REF.replace("LIMIT 5", "LIMIT 50"), REF)["similarity"]
-    far = score("MATCH (n) RETURN n", REF)["similarity"]
-    unrelated = score("I can't write that query.", REF)["similarity"]
-    assert 1.0 > near > far > unrelated >= 0.0
+def test_labels_with_capitals_and_punctuation_match_themselves():
+    for label in ("Refund_not_showing_up", "reverted_card_payment?"):
+        assert score(label, label)["exact"] == 1
+    assert score("reverted_card_payment", "reverted_card_payment?")["exact"] == 0
 
 
-def test_empty_answer_and_empty_reference():
-    assert score("", REF) == {"exact": 0, "similarity": 0.0}
-    assert score("", "")["exact"] == 0  # an empty reference is never a match
+def test_an_empty_reference_never_matches():
+    assert score("", "")["exact"] == 0
 
 
-def test_quotes_inside_strings_are_kept():
-    assert normalize("RETURN 'it''s'") != normalize("RETURN 'its'")
-    assert score("""RETURN "say \\"hi\\"" """, """RETURN 'say "hi"'""")["exact"] == 1
+def test_normalize_is_idempotent():
+    once = normalize("```\n  `Card_Arrival` \n```")
+    assert once == "card_arrival" and normalize(once) == once
 
 
-def test_summarize():
-    scores = [{"exact": 1, "similarity": 1.0}, {"exact": 0, "similarity": 0.5}]
-    assert summarize(scores) == {"rows": 2, "exact_pct": 50.0, "similarity": 0.75}
-    assert summarize([]) == {"rows": 0, "exact_pct": 0.0, "similarity": 0.0}
+def test_labels_in_prompt_reads_the_list():
+    messages = [
+        {"role": "system", "content": "Classify the message.\n\nLabels:\nactivate_my_card\nRefund_not_showing_up\n"},
+        {"role": "user", "content": "Where is my card?"},
+    ]
+    assert labels_in_prompt(messages) == {"activate_my_card", "refund_not_showing_up"}
+
+
+def test_labels_in_prompt_is_empty_without_a_list():
+    assert labels_in_prompt([{"role": "system", "content": "Be brief."}]) == set()
+
+
+def test_summarize_counts_and_averages():
+    assert summarize([{"exact": 1}, {"exact": 0}, {"exact": 1}, {"exact": 1}]) == {"rows": 4, "correct": 3, "exact_pct": 75.0}
+
+
+def test_summarize_of_nothing():
+    assert summarize([]) == {"rows": 0, "correct": 0, "exact_pct": 0.0}

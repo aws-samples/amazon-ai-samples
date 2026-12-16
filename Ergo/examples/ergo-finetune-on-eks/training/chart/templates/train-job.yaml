@@ -79,8 +79,8 @@ spec:
                 --step_scheduler.val_every_steps {{ .Values.train.validateEverySteps }} \
                 --optimizer.lr {{ .Values.train.learningRate }} \
                 --checkpoint.checkpoint_dir {{ $ckpt }} \
-                --dataset.path_or_dataset_id /work/data/train.jsonl \
-                --validation_dataset.path_or_dataset_id /work/data/validation.jsonl{{ range .Values.train.extraArgs }} {{ . }}{{ end }}
+                --dataset.path_or_dataset_id /work/data/{{ .Values.train.dataFile }} \
+                --validation_dataset.path_or_dataset_id /work/data/{{ .Values.train.validationFile }}{{ range .Values.train.extraArgs }} {{ . }}{{ end }}
           resources: {{ toJson .Values.resources }}
           volumeMounts:
             - { name: weights, mountPath: /models/Ergo, readOnly: true }

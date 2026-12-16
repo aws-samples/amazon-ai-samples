@@ -26,6 +26,9 @@ spec:
               set -euo pipefail
               echo "adapter: $(readlink -f {{ $adapter }})"
               df -h /work | tail -n 1
+              {{- if .Values.merge.replace }}
+              echo "removing the earlier merged copy"; rm -rf {{ $out }}
+              {{- end }}
               python /files/merge_adapter.py --base /models/Ergo --adapter {{ $adapter }} --out {{ $out }}
           # The merge reads and writes one weight file at a time (13 GB at most) and uses no GPU.
           resources:

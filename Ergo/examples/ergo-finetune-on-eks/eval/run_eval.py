@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-"""Ask a model for a Cypher query for each row of an evaluation file, and score the answers.
+"""Ask a model for the intent label of each row of an evaluation file, and score the answers.
 
 Works with any OpenAI-compatible Chat Completions endpoint, so the same script scores Ergo on Amazon Bedrock and
 Ergo served from your own cluster:
 
   # Amazon Bedrock, signing in with an AWS CLI profile
-  run_eval.py --data test_eval.jsonl --out runs/bedrock \
+  run_eval.py --data test.jsonl --out runs/bedrock \
       --base-url https://bedrock-runtime.us-west-2.amazonaws.com/openai/v1 \
-      --model global.amazon.ergo-1.0 --aws-profile <profile> --aws-region us-west-2 --max-cost 5
+      --model global.amazon.ergo-1.0 --aws-profile <profile> --aws-region us-west-2 --max-cost 10
 
   # a model server in your cluster (no key)
-  run_eval.py --data test_eval.jsonl --out runs/base --base-url http://localhost:8080/v1 --model ergo
+  run_eval.py --data test.jsonl --out runs/original --base-url http://localhost:8080/v1 --model ergo
 
 It writes predictions.jsonl (one line per row, appended as answers arrive) and summary.json to --out. A rerun
 with the same --out skips rows that already have an answer. No key is ever printed or written.
@@ -31,7 +31,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from score import score, summarize  # noqa: E402
+from score import labels_in_prompt, normalize, score, summarize  # noqa: E402
 
 
 def make_client(args):
@@ -61,6 +61,8 @@ def ask(client, args, row: dict) -> dict:
     messages = [m for m in row["messages"] if m["role"] != "assistant"]
     reference = next(m["content"] for m in row["messages"] if m["role"] == "assistant")
     extra = {"reasoning_effort": args.reasoning_effort} if args.reasoning_effort else {}
+    if args.no_thinking:  # a self-hosted model server only: the chat template then starts the answer directly
+        extra = {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
     started = time.perf_counter()
     for attempt in range(1, args.max_attempts + 1):
         try:
@@ -76,6 +78,7 @@ def ask(client, args, row: dict) -> dict:
             return {"id": row["id"], "error": f"{type(err).__name__} {err.status_code}: {str(err)[:200]}"}
     choice = response.choices[0]
     prediction = choice.message.content or ""
+    labels = labels_in_prompt(messages)
     usage = response.usage
     return {
         "id": row["id"],
@@ -86,6 +89,7 @@ def ask(client, args, row: dict) -> dict:
         "input_tokens": usage.prompt_tokens if usage else 0,
         "output_tokens": usage.completion_tokens if usage else 0,
         "seconds": round(time.perf_counter() - started, 2),
+        "valid_label": normalize(prediction) in labels if labels else None,
         **score(prediction, reference),
     }
 
@@ -103,6 +107,8 @@ def main() -> None:
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--max-tokens", type=int, default=8192, help="output limit; Ergo's reasoning counts toward it")
     parser.add_argument("--reasoning-effort", default="medium", help="low|medium|high|xhigh|max, or '' to omit")
+    parser.add_argument("--no-thinking", action="store_true",
+                        help="self-hosted vLLM only: answer without a reasoning step (chat template enable_thinking=false)")
     parser.add_argument("--max-attempts", type=int, default=5)
     parser.add_argument("--timeout", type=float, default=600)
     parser.add_argument("--price-in", type=float, default=1.00, help="USD per 1M input tokens, for the cost estimate")
@@ -160,9 +166,11 @@ def main() -> None:
         "model": args.model,
         "base_url": args.base_url,
         "data": args.data.name,
-        "reasoning_effort": args.reasoning_effort,
+        "reasoning_effort": "" if args.no_thinking else args.reasoning_effort,
+        "thinking": not args.no_thinking,
         **summarize(answered),
         "rows_requested": len(rows),
+        "not_a_label": sum(1 for r in answered if r.get("valid_label") is False),
         "errors": len(errors),
         "cut_off_by_output_limit": sum(1 for r in answered if r["finish_reason"] == "length"),
         "input_tokens": sum(r["input_tokens"] for r in answered),

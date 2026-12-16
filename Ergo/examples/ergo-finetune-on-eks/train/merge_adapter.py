@@ -14,7 +14,7 @@ this way, and the script refuses it.
 
 Example:
     python merge_adapter.py --base /models/Ergo \
-        --adapter /checkpoints/run1/epoch_0_step_500/model --out /models/Ergo-cypher
+        --adapter /checkpoints/run1/epoch_0_step_500/model --out /models/Ergo-banking77
 """
 
 import argparse

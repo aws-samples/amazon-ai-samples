@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 #
-# LoRA fine-tune of the 4-bit Ergo weights (Amazon-FMR/Ergo) on the text-to-Cypher data,
+# LoRA fine-tune of the 4-bit Ergo weights (Amazon-FMR/Ergo) on the Banking77 intent data,
 # for NVIDIA NeMo AutoModel on one node with 8 GPUs.
 #
 # Based on NVIDIA's examples/llm_finetune/ergo/ergo_hellaswag_lora_mxfp4_ep8.yaml
@@ -16,10 +16,10 @@
 recipe: TrainFinetuneRecipeForNextTokenPrediction
 seed: 1234
 step_scheduler:
-  # 8 GPUs x 2 rows each = 16 rows per optimizer step.
+  # 8 GPUs x 2 rows each = 16 rows per optimizer step. 600 steps is about one pass over the 9,497 training rows.
   global_batch_size: 16
   local_batch_size: 2
-  max_steps: 500
+  max_steps: 600
   num_epochs: null
   ckpt_every_steps: 100
   val_every_steps: 50
@@ -68,18 +68,18 @@ distributed:
 checkpoint:
   # A checkpoint holds the adapter and the optimizer state, never the base weights.
   enabled: true
-  checkpoint_dir: /checkpoints/ergo-cypher-lora
+  checkpoint_dir: /checkpoints/ergo-banking77-lora
   model_save_format: safetensors
   save_consolidated: false
   is_async: false
   load_metadata_with_gloo: true
 dataset:
   _target_: nemo_automodel.components.datasets.llm.chat_dataset.ChatDataset
-  path_or_dataset_id: /data/prepared/train.jsonl
+  path_or_dataset_id: /work/data/train.jsonl
   split: train
 validation_dataset:
   _target_: nemo_automodel.components.datasets.llm.chat_dataset.ChatDataset
-  path_or_dataset_id: /data/prepared/validation.jsonl
+  path_or_dataset_id: /work/data/validation.jsonl
   split: train
 packed_sequence:
   packed_sequence_size: 0

@@ -39,14 +39,16 @@ tolerations:
 
 # Files passed with --set-file by the script, so the chart uses the same files as the rest of the sample.
 files:
-  recipe: ""                      # train/ergo_cypher_lora_mxfp4.yaml
+  recipe: ""                      # train/ergo_banking77_lora_mxfp4.yaml
   mergeAdapter: ""                # train/merge_adapter.py
-  makeTinyCheckpoint: ""          # train/rehearsal/make_tiny_checkpoint.py
+  makeTinyCheckpoint: ""          # train/make_tiny_checkpoint.py
 
 train:
-  run: cypher                     # checkpoints go to <work>/checkpoints/<run> and s3://.../checkpoints/<run>
+  run: banking77                     # checkpoints go to <work>/checkpoints/<run> and s3://.../checkpoints/<run>
+  dataFile: train.jsonl           # files in s3://.../data/, copied to /work/data on the node
+  validationFile: validation.jsonl
   tiny: false                     # true: build and train the small stand-in model instead (a 10-minute check)
-  maxSteps: 500
+  maxSteps: 600
   checkpointEverySteps: 100
   validateEverySteps: 100
   learningRate: "0.0001"
@@ -56,9 +58,10 @@ train:
   syncEverySeconds: 300           # how often checkpoints are copied to S3 while training runs
 
 merge:
-  run: cypher
+  run: banking77
   checkpoint: LATEST              # LATEST, LOWEST_VAL or a folder name such as epoch_0_step_499
   outDir: merged                  # under the work folder on the node
+  replace: false                  # true: delete an earlier merged copy first (the node has room for one)
 
 serve:
   weights: original               # original | merged

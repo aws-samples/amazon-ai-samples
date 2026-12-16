@@ -1,6 +1,6 @@
 # 5. Prepare the cluster and the jobs
 
-previous: [4. Build the training image and rehearse on a small model](04-build-the-training-image-and-rehearse.md)
+previous: [4. Build the training image](04-build-the-training-image.md) · next: [6. Reserve the GPU node and warm up](06-reserve-the-gpu-node-and-warm-up.md)
 
 This chapter gets everything in place for the reserved GPU day, and tests as much of it as possible without a GPU:
 the weights in Amazon S3, the EKS cluster, the access the jobs have, and the training job's copy and checkpoint
@@ -23,7 +23,7 @@ already run its chapters 2 and 3 in this Region, skip to step 3.
 - [Chapter 1](01-before-you-start.md): tools installed, `AWS_REGION` and `A` set.
 - [Chapter 2](02-choose-the-use-case-and-prepare-the-data.md): `data/prepared/train.jsonl` and `validation.jsonl`
   exist.
-- [Chapter 4](04-build-the-training-image-and-rehearse.md): the training image is in Amazon ECR in this Region as
+- [Chapter 4](04-build-the-training-image.md): the training image is in Amazon ECR in this Region as
   `ergo-finetune:nemo-6f989ad`.
 
 ## Step 1: Create the cluster
@@ -124,8 +124,8 @@ It does three things, in about 2 minutes:
 
 > `created pod identity association for service account "ergo-finetune" in namespace "ergo-demo"`<br>
 > `all tasks were completed successfully`<br>
-> `2026-12-15 10:04:53   98106092 train.jsonl`<br>
-> `2026-12-15 10:04:56    1315879 validation.jsonl`
+> `2026-12-15 10:04:53   20014162 train.jsonl`<br>
+> `2026-12-15 10:04:56    1054628 validation.jsonl`
 
 The role can do three things in the bucket and nothing else in your account:
 
@@ -152,8 +152,8 @@ scripts/finetune.sh prep-check --account $A
 > `    "ErgoForCausalLM"`<br>
 > `  ],`<br>
 > `  "bos_tok`<br>
-> `2026-12-15 15:04:53   98106092 train.jsonl`<br>
-> `2026-12-15 15:04:56    1315879 validation.jsonl`<br>
+> `2026-12-15 15:04:53   20014162 train.jsonl`<br>
+> `2026-12-15 15:04:56    1054628 validation.jsonl`<br>
 > `ok`<br>
 > `OK: can write to the work prefix`<br>
 > `OK: cannot write to the weights prefix`<br>
@@ -191,7 +191,7 @@ The chapter is done when all of these are true:
 | Command | Workload | What runs on the GPU node |
 |---|---|---|
 | `finetune.sh warmup` | training job on the small stand-in model | 40 steps; a short check that the node, the image and the checkpoint copy work |
-| `finetune.sh train` | training job on the full model | the recipe from chapter 4, `TRAIN_STEPS` steps |
+| `finetune.sh train` | training job on the full model | the recipe [`train/ergo_banking77_lora_mxfp4.yaml`](../train/ergo_banking77_lora_mxfp4.yaml), `TRAIN_STEPS` steps |
 | `finetune.sh merge` | merge job | `merge_adapter.py` writes a second copy of the weights with the adapter merged in |
 | `finetune.sh serve-original`, `serve-merged` | vLLM | the model behind an OpenAI-compatible API inside the cluster |
 
@@ -220,8 +220,8 @@ read-only, and the sidecar copied both checkpoints to S3, including a file writt
 exited.
 
 Not tested until the GPU node exists: pulling the 16.9 GB training image onto a node (the CPU node's disk is too
-small for it), and the training, merge and serving containers themselves. Chapter 4 ran those three on a small GPU
-instance with Docker.
+small for it), and the training, merge and serving containers themselves. The warm-up in
+[chapter 6](06-reserve-the-gpu-node-and-warm-up.md) tests the first two in a few minutes.
 
 ## Troubleshooting
 
