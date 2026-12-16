@@ -31,6 +31,23 @@ same prompt. These are the results of one training run on one dataset, not a ben
 [Chapter 9](cookbook/09-merge-serve-and-compare.md) has every number, including what the fine-tuned model got
 worse at: it should not be asked to reason.
 
+## What kind of fine-tuning this is
+
+**Supervised fine-tuning.** The model is shown examples of an input with the correct answer, here a customer's
+message with its label, and is trained to write that answer. Only the answer counts toward the training loss. There
+is no reward signal and no second model, so this is not reinforcement learning or distillation.
+
+**With LoRA, not full fine-tuning.** The original weights stay frozen. LoRA (low-rank adaptation) adds two small
+matrices beside each attention and dense feed-forward layer and trains only those: 70 million parameters, 0.01% of
+the model. That is why training fits on one node, and why the result is a 280 MB adapter rather than a second
+626 GB model.
+
+**Merged before serving.** A job adds the adapter into a copy of the weights. The merged copy has the same files
+and formats as the release, so vLLM serves it with the same settings as the original and needs no adapter support.
+
+[Chapter 8](cookbook/08-fine-tune.md) has the settings and explains what is trained;
+[chapter 9](cookbook/09-merge-serve-and-compare.md) explains the merge.
+
 ## How it works
 
 ![Architecture: on one EC2 Capacity Block GPU node in an Amazon EKS cluster, a training job, a merge job and vLLM take turns; the weights, the data and the adapter move between Amazon S3 and the node's disk; scoring runs from your machine](cookbook/images/architecture.png)

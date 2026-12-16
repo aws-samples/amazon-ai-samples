@@ -3,7 +3,8 @@
 previous: [7. Score the original model](07-score-the-original-model.md) · next: [9. Merge, serve and compare](09-merge-serve-and-compare.md)
 
 This chapter trains a LoRA adapter on the 9,497 training messages, on the full Ergo weights across the node's 8
-GPUs. The result is a 280 MB adapter in Amazon S3. The original weights are not changed.
+GPUs. It is supervised fine-tuning: each training example is a message with its correct label, and the model is
+trained to write that label. The result is a 280 MB adapter in Amazon S3. The original weights are not changed.
 
 ## Time and cost
 
