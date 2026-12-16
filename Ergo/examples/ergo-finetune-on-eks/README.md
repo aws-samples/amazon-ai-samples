@@ -22,6 +22,9 @@ The cookbook's task is sorting a customer's banking message into one of 77 inten
 | Median output tokens per answer | 132 | 6 |
 | Median time per answer | 4.4 s | 1.2 s |
 
+Along with the gain in correct answers, the fine-tuned model answers directly, with no reasoning step: about 95%
+fewer output tokens per answer (a median of 6 against 132) and about 73% less time (1.2 s against 4.4 s).
+
 Each column is the model at its best: the original with its reasoning step, the fine-tuned model answering
 directly. Without reasoning the original scores 65.4%. After a single pass of 74 minutes the fine-tuned model
 scores 89.2%.

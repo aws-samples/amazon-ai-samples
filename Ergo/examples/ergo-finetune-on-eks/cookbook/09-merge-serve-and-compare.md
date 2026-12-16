@@ -168,7 +168,8 @@ The two numbers in bold are each model at its best:
   broken would be about equal. A gap this large (z = 14.4) is not chance.
 - **It no longer needs to reason.** The original model depends on its reasoning: without it, the score falls from
   82.6% to 65.4%. The fine-tuned model gives the label directly, in 6 tokens, and is more accurate than the
-  original is with reasoning. The same node therefore classifies several times more messages in an hour.
+  original is with reasoning. That is about 95% fewer output tokens per answer (a median of 6 against 132) and
+  about 73% less time (1.2 s against 4.4 s). The same node therefore classifies several times more messages in an hour.
 - **More passes helped, without reasoning.** 89.2% after one pass, 91.6% after two, 93.0% after three. The last
   step is small: about 1 point, close to the run-to-run noise below.
 - **Serve the fine-tuned model without reasoning.** The training answers contain no reasoning, and the longer the
