@@ -204,6 +204,19 @@ benchmark.
 4-bit expert weights, is copied byte for byte. The result has the same files and names as the release, so vLLM
 serves it with the same settings.
 
+**How the fine-tuned model is served.** `serve-merged` installs the same vLLM Deployment and the same Service,
+`ergo-ft-serve-llm`, as `serve-original` in [chapter 7](07-score-the-original-model.md), with the same arguments:
+8 GPUs, the `ergo` reasoning parser, a context of 131,072 tokens. One thing differs: the folder that is mounted
+read-only at `/models`. For the original it is `/var/lib/ergo-weights` on the node. For the fine-tuned model it is
+`/var/lib/ergo-finetune/merged`, the folder that the merge job wrote. Your application calls both the same way.
+
+**The merged weights are read from the node's disk, not from Amazon S3.** The merge job writes them to the node,
+and vLLM loads them from there, so `serve-merged` has no copy step. Only the 280 MB adapter is in S3. That keeps
+the merge and the load short, and it means the 626 GB merged copy goes when the node goes. To serve the fine-tuned
+model on another node, run `merge` there again: it rebuilds the copy from the adapter in 11 minutes. To keep the
+merged copy itself, upload the folder to your bucket from a pod on the node before you release it, and point the
+inference sample at that prefix.
+
 **What `update_lost_to_rounding` means.** The weights are stored as BF16, which keeps about 3 significant digits,
 so adding a small update and storing the sum rounds some of it away. Here 4.4% of the update was lost on average
 and 10.0% in the worst tensor. After 600 steps, when the update was smaller, it was 7.9% and 13.8%. The scores
