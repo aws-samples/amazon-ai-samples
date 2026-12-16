@@ -13,6 +13,9 @@ the weights bucket and the GPU node group belong to the inference sample; its
 
 ## Step 1: Check what you keep
 
+In a new terminal, set `A`, `AWS_REGION` and `ERGO_WEIGHTS_BUCKET` again, and run
+`export KUBECONFIG=$PWD/../ergo-on-eks/.kubeconfig` so that `kubectl` talks to this cluster.
+
 Amazon EKS sets the GPU node group to 0 nodes 40 minutes before the block ends, and the node's disk goes with it.
 
 | Item | Where it is | Survives the node? |

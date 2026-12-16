@@ -68,7 +68,7 @@ the estimated cost passes `--max-cost`. It took 9 minutes here. If you have a Be
 To try it on a few rows first, add `--limit 20`. A later run without `--limit` keeps those 20 answers and sends
 the rest.
 
-**Example output** (your token counts, cost and score will differ a little):
+**Example output**, shortened (your token counts, cost and score will differ a little):
 
 > `3080 rows, 0 already answered, 3080 to send to global.amazon.ergo-1.0`<br>
 > `  25/3080 done, estimated cost so far $0.03`<br>
@@ -77,6 +77,7 @@ the rest.
 > `  "rows": 3080,`<br>
 > `  "correct": 2549,`<br>
 > `  "exact_pct": 82.8,`<br>
+> `  "rows_requested": 3080,`<br>
 > `  "not_a_label": 1,`<br>
 > `  "errors": 0,`<br>
 > `  "cut_off_by_output_limit": 0,`<br>

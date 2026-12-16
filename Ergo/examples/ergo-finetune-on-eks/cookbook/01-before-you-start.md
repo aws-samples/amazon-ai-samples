@@ -47,8 +47,8 @@ Install these on the machine you work from. A laptop is enough.
 | `eksctl` | the cluster and the job's IAM role. It must support Kubernetes 1.35; this cookbook used 0.234.0 |
 | `kubectl` | talks to the cluster |
 | `helm` | installs the jobs |
-| `envsubst` | used by the scripts |
-| `kubeconform` | optional: validates the rendered jobs in `scripts/finetune.sh dry-run` |
+| `envsubst`, `jq`, `curl` | used by the scripts |
+| `kubeconform` | validates the rendered cluster and jobs in the two dry runs in chapter 5 |
 
 ## Step 2: Check your AWS permissions
 
@@ -86,18 +86,22 @@ Chapter 5 adds `ERGO_WEIGHTS_BUCKET` when you have a bucket. Other settings have
 ## Validation
 
 ```bash
-for t in python3 aws eksctl kubectl helm envsubst; do command -v $t >/dev/null && echo "ok  $t" || echo "MISSING  $t"; done
+for t in python3 git aws eksctl kubectl helm envsubst jq curl kubeconform; do command -v $t >/dev/null && echo "ok  $t" || echo "MISSING  $t"; done
 [ "$(aws sts get-caller-identity --query Account --output text)" = "$A" ] && echo "account matches" || echo "WRONG ACCOUNT"
 ```
 
 **Expected output**:
 
 > `ok  python3`<br>
+> `ok  git`<br>
 > `ok  aws`<br>
 > `ok  eksctl`<br>
 > `ok  kubectl`<br>
 > `ok  helm`<br>
 > `ok  envsubst`<br>
+> `ok  jq`<br>
+> `ok  curl`<br>
+> `ok  kubeconform`<br>
 > `account matches`
 
 Fix any `MISSING` line or `WRONG ACCOUNT` before you go on.

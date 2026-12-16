@@ -6,7 +6,7 @@
 #   dry-run         render every workload of the chart and validate it                              creates nothing
 #   prep            pod identity and service account for the jobs; upload data/prepared to S3       no GPU cost
 #   prep-check      run a short pod as that service account and test its S3 access                  no GPU cost
-#   warmup          10-minute check on the GPU node: build the small stand-in model, train 40 steps
+#   warmup          3-minute check on the GPU node: build the small stand-in model, train 40 steps
 #   train           fine-tune the full model for TRAIN_STEPS steps; checkpoints are copied to S3
 #   merge           merge the MERGE_CHECKPOINT adapter into a second copy of the weights on the node
 #   serve-original  vLLM on the original weights                 (release ergo-ft-serve)

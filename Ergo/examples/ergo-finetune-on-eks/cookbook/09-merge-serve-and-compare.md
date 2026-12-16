@@ -16,6 +16,8 @@ original, and compares the two runs message by message.
 
 - [Chapter 8](08-fine-tune.md) is done: the training job finished and was removed.
 - `runs/original/` from [chapter 7](07-score-the-original-model.md) exists.
+- In a new terminal, set `A`, `AWS_REGION` and `ERGO_WEIGHTS_BUCKET` again, and run
+  `export KUBECONFIG=$PWD/../ergo-on-eks/.kubeconfig` so that `kubectl` talks to this cluster.
 
 ## Step 1: Merge the adapter into a copy of the weights
 
@@ -24,7 +26,7 @@ scripts/finetune.sh merge --account $A
 scripts/finetune.sh logs merge --account $A
 ```
 
-The job writes a second copy of the weights on the node's disk, with the adapter added in. It uses no GPU.
+If `logs` says the container is still starting, wait a few seconds and run it again. The job writes a second copy of the weights on the node's disk, with the adapter added in. It uses no GPU.
 
 **Example output**, shortened:
 
@@ -46,8 +48,8 @@ scripts/finetune.sh stop merge --account $A
 ```
 
 By default the job merges the last checkpoint. To merge another one, set `MERGE_CHECKPOINT` to a folder name such
-as `epoch_2_step_1199`, or to `LOWEST_VAL`. The node has room for one merged copy, so set `MERGE_REPLACE=true` when
-you merge a second time.
+as `epoch_2_step_1199`, or to `LOWEST_VAL`. The node has room for one merged copy and the job does not overwrite
+one, so set `MERGE_REPLACE=true` when you merge a second time.
 
 ## Step 2: Serve the merged weights
 
@@ -225,10 +227,10 @@ run `merge` again on the new node.
 
 | What you see | Likely cause | Fix |
 |---|---|---|
-| The merge job fails with `No space left on device` | an earlier merged copy is still on the node | `export MERGE_REPLACE=true`, then run `merge` again |
+| The merge job fails with `/work/merged already has files in it; choose an empty folder` | an earlier merged copy is still on the node | `export MERGE_REPLACE=true`, then run `merge` again |
 | The merge stops with `adapter module ... is not one this script can merge` | the adapter was trained on the routed experts | train with this sample's recipe |
 | `serve-merged` pod stays `Pending` | the merge job or a training job is still installed | `scripts/finetune.sh status --account $A`, then `stop` it |
-| The fine-tuned score equals the original's | vLLM is serving the original weights | check that you ran `serve-merged`, not `serve-original`; `kubectl -n ergo-demo get deploy ergo-ft-serve-llm -o yaml \| grep -A2 hostPath` shows the folder |
+| The fine-tuned score equals the original's | vLLM is serving the original weights | check that you ran `serve-merged`, not `serve-original`; `kubectl -n ergo-demo get deploy ergo-ft-serve-llm -o yaml \| grep -B1 -A3 'mountPath: /models'` shows `subPath: merged` when the merged weights are served |
 | The scoring run is slow and `cut_off_by_output_limit` is high | the fine-tuned model was asked to reason | add `--no-thinking` |
 | `update_lost_to_rounding_max` is near 1 | the update is too small for BF16 | train with a higher learning rate or for more steps |
 | `compare.py` says the runs have no rows in common | the two runs used different data files | score both with `data/prepared/test.jsonl` |

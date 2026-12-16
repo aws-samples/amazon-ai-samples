@@ -50,7 +50,7 @@ worse at: it should not be asked to reason.
 - Everything the inference sample lists in its [prerequisites](../ergo-on-eks/README.md#prerequisites): an AWS
   account and an IAM identity that can create Amazon EKS, Amazon EC2, Amazon VPC, IAM, Amazon S3 and Amazon ECR
   resources and purchase an EC2 Capacity Block
-- `aws` (version 2), `eksctl`, `kubectl`, `helm`, `envsubst`, `git` and `python3` (3.10 or later) on your machine
+- `aws` (version 2), `eksctl`, `kubectl`, `helm`, `envsubst`, `jq`, `curl`, `kubeconform`, `git` and `python3` (3.10 or later) on your machine
 - Access to Ergo 1.0 on Amazon Bedrock for the first baseline in chapter 3 (optional: chapter 7 measures the
   baseline that the comparison uses)
 
@@ -97,7 +97,7 @@ Capacity Block.
 | [`train/merge_adapter.py`](train/merge_adapter.py) | merges an adapter into a copy of the weights; with tests |
 | [`train/make_tiny_checkpoint.py`](train/make_tiny_checkpoint.py) | builds the small stand-in model for the warm-up job |
 | [`training/chart/`](training/chart/) | one Helm chart for the training job, the merge job and vLLM |
-| [`scripts/finetune.sh`](scripts/finetune.sh) | runs each of those: `warmup`, `train`, `merge`, `serve-original`, `serve-merged`, `stop`, `status`, `logs` |
+| [`scripts/finetune.sh`](scripts/finetune.sh) | runs each of those and the checks before them: `dry-run`, `prep`, `prep-check`, `warmup`, `train`, `merge`, `serve-original`, `serve-merged`, `stop`, `status`, `logs` |
 | [`infra/eksctl-finetune.yaml`](infra/eksctl-finetune.yaml) | the jobs' IAM role: read the weights, read and write one prefix |
 | [`config.env`](config.env) | the settings, each with a default |
 

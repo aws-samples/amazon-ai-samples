@@ -157,7 +157,7 @@ Chapter 9 shows why this setting matters for the fine-tuned model.
 | What you see | Likely cause | Fix |
 |---|---|---|
 | `serve-original` waits for a long time | the pod is still loading, or can't be placed | `scripts/finetune.sh logs serve --account $A`; `kubectl -n ergo-demo describe pod -l app=ergo-ft-serve-llm` |
-| The pod stays `Pending` | a training job or the warm-up still holds the GPUs | `scripts/finetune.sh status`, then `stop` what is left |
+| The pod stays `Pending` | a training job or the warm-up still holds the GPUs | `scripts/finetune.sh status --account $A`, then `stop` what is left |
 | `curl` can't connect | the port-forward stopped | run the `kubectl port-forward` line again; check `/tmp/ergo-port-forward.log` |
 | `errors` is above 0 with `APIConnectionError` | the port-forward dropped during the run | start it again and run the same `run_eval.py` command; answered rows are kept |
 | Every `"prediction"` is empty | the model's text landed in the reasoning field and the answer field stayed empty, which happens when the output limit cuts the reasoning off | keep `--max-tokens` at its default of 8192 |

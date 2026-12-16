@@ -113,12 +113,9 @@ so a difference of a few points can be told apart from noise.
 
 ## Good to know
 
-- **Measure before you choose.** A first version of this cookbook fine-tuned Ergo to write graph database queries.
-  One pass over 37,000 examples changed how the answers were written but not how often they were right, because
-  most of the original model's mistakes there came from questions with more than one reasonable reading. Before you
-  pay for GPUs, look at what the original model gets wrong on your task
+- **Measure before you choose.** Before you pay for GPUs, look at what the original model gets wrong on your task
   ([chapter 3](03-measure-the-baseline.md) shows how). Fine-tuning helps when the mistakes follow a pattern that
-  examples can teach.
+  examples can teach. It helps less when the mistakes come from questions with more than one reasonable answer.
 
 ## Troubleshooting
 

@@ -17,6 +17,8 @@ GPUs. The result is a 280 MB adapter in Amazon S3. The original weights are not 
 
 - [Chapter 7](07-score-the-original-model.md) is done and vLLM is stopped. Training needs all 8 GPUs.
 - If the warm-up in chapter 6 needed `TRAIN_EXTRA_ARGS`, it is still set.
+- In a new terminal, set `A`, `AWS_REGION` and `ERGO_WEIGHTS_BUCKET` again, and run
+  `export KUBECONFIG=$PWD/../ergo-on-eks/.kubeconfig` so that `kubectl` talks to this cluster.
 
 ## What you are about to run
 
@@ -44,6 +46,9 @@ scripts/finetune.sh train --account $A
 > `Follow it: scripts/finetune.sh logs train ...`
 
 ## Step 2: Follow it
+
+The pod spends a minute or two in its init containers first. When `scripts/finetune.sh status --account $A` shows
+it `Running`:
 
 ```bash
 scripts/finetune.sh logs train --account $A

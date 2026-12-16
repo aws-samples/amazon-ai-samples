@@ -7,7 +7,8 @@ the weights in Amazon S3, the EKS cluster, the access the jobs have, and the tra
 steps. At the end, the only untested part is the one that needs the 8 GPUs.
 
 The cluster and the weights come from the [Ergo on EKS inference sample](../../ergo-on-eks/README.md). If you have
-already run its chapters 2 and 3 in this Region, skip to step 3.
+already run its chapters 2 and 3 in this Region, set `ERGO_WEIGHTS_BUCKET` as at the end of step 2, then go to
+step 3.
 
 ## Time and cost
 
