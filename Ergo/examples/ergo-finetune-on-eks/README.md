@@ -33,6 +33,13 @@ worse at: it should not be asked to reason.
 
 ## How it works
 
+![Architecture: on one EC2 Capacity Block GPU node in an Amazon EKS cluster, a training job, a merge job and vLLM take turns; the weights, the data and the adapter move between Amazon S3 and the node's disk; scoring runs from your machine](cookbook/images/architecture.png)
+
+Everything runs on one GPU node in a private subnet. The weights and the data are copied from Amazon S3 to the node's
+disk once. The training job, the merge job and vLLM then take turns on that node, and the adapter is copied back to
+Amazon S3 so that it outlives the node. Nothing is exposed to the internet: you reach vLLM through a
+`kubectl port-forward`.
+
 1. **Data.** A script turns the public dataset into chat-format files: a system prompt with the task, the
    customer's message, and the correct label as the answer.
 2. **Baseline.** One scoring script calls any OpenAI-compatible endpoint. It scores Ergo on Amazon Bedrock first,
