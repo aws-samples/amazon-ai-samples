@@ -1,6 +1,6 @@
 # 9. Merge, serve and compare
 
-previous: [8. Fine-tune](08-fine-tune.md) · next: [10. Clean up](10-clean-up.md)
+previous: [8. Fine-tune](08-fine-tune.md) · next: [10. Clean up](10-clean-up.md) · optional: [A second use case: function calling](second-use-case-function-calling.md)
 
 This chapter turns the adapter into a model that vLLM can serve, scores it on the same 3,080 test messages as the
 original, and compares the two runs message by message.

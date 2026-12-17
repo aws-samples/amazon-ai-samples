@@ -34,6 +34,21 @@ same prompt. These are the results of one training run on one dataset, not a ben
 [Chapter 9](cookbook/09-merge-serve-and-compare.md) has every number, including what the fine-tuned model got
 worse at: it should not be asked to think.
 
+**A second task, function calling.** The same recipe was then run on a task closer to agent work: given a request
+and a list of tools, reply with the calls to make
+([xLAM function calling](https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k)). Two passes over
+10,000 training rows, about 2 hours 30 minutes, gave:
+
+| | Original Ergo | Fine-tuned |
+|---|---|---|
+| Exactly correct calls on 1,000 test requests | 76.6% | 83.1% (83.9% and 83.9% in two repeat runs) |
+| Median output tokens per answer | 204 | 48 |
+| Median time per answer | 7.7 s | 3.0 s |
+
+The gain is smaller here, and part of it is the model learning how the dataset writes argument values.
+[A second use case: function calling](cookbook/second-use-case-function-calling.md) has the steps, every number
+and what the result does not show.
+
 ## What kind of fine-tuning this is
 
 **Supervised fine-tuning.** The model is shown examples of an input with the correct answer, here a customer's
@@ -113,13 +128,17 @@ Capacity Block.
 | 9 | [Merge, serve and compare](cookbook/09-merge-serve-and-compare.md) | the fine-tuned model behind an API, the "after" score and the comparison | 25 min | yes |
 | 10 | [Clean up](cookbook/10-clean-up.md) | nothing left that costs money | 10 min | no |
 
+Optional, between chapters 9 and 10: [A second use case: function calling](cookbook/second-use-case-function-calling.md)
+repeats chapters 2 to 9 on another task, in about 3 hours 15 minutes on the node.
+
 ## What is in this folder
 
 | Path | What it holds |
 |---|---|
 | [`cookbook/`](cookbook/) | the ten chapters |
 | [`data/prepare_dataset.py`](data/prepare_dataset.py) | turns the dataset into chat-format files |
-| [`eval/`](eval/) | `run_eval.py` asks a model and scores it, `compare.py` compares two runs, `score.py` is the scoring rule; with tests |
+| [`data/prepare_function_calling.py`](data/prepare_function_calling.py) | the same for the second use case |
+| [`eval/`](eval/) | `run_eval.py` asks a model and scores it, `compare.py` compares two runs, `score.py` is the scoring rule; `score_function_calling.py` scores and compares tool calls for the second use case; with tests |
 | [`train/ergo_banking77_lora_mxfp4.yaml`](train/ergo_banking77_lora_mxfp4.yaml) | the NeMo AutoModel recipe: model, LoRA, optimizer and data settings |
 | [`train/merge_adapter.py`](train/merge_adapter.py) | merges an adapter into a copy of the weights; with tests |
 | [`train/make_tiny_checkpoint.py`](train/make_tiny_checkpoint.py) | builds the small stand-in model for the warm-up job |
@@ -142,6 +161,9 @@ Keep the chat format and change three things:
 Measure the original model on your task first (chapter 3). Fine-tuning helps when its mistakes follow a pattern
 that examples can teach.
 
+[A second use case: function calling](cookbook/second-use-case-function-calling.md) is a worked example of these
+three changes.
+
 ## Security
 
 - Nothing is exposed to the internet. The nodes are in private subnets, and you reach the model through
@@ -155,6 +177,8 @@ that examples can teach.
 - Read the [Amazon Ergo Open-Weights License](https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md),
   including its Acceptable Use Policy, before you copy or change the weights.
 - [Banking77](https://huggingface.co/datasets/PolyAI/banking77) is released by PolyAI under CC-BY-4.0.
+- [xLAM function calling](https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k) is released by
+  Salesforce under CC-BY-4.0. It is gated: you accept its terms on Hugging Face before you download it.
 - [NVIDIA NeMo AutoModel](https://github.com/NVIDIA-NeMo/Automodel) is Apache-2.0. The recipe in `train/` is based
   on one of its examples.
 - The code in this folder is MIT-0, like the rest of this repository.
