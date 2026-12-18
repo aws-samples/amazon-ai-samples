@@ -1,0 +1,67 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# vLLM on the original or the merged weights. Adapted from the inference sample's chart
+# (Ergo/examples/ergo-on-eks/serving/chart): the merged weights are already on the node, so nothing is copied.
+{{- if eq .Values.workload "serve" }}
+{{- $merged := eq .Values.serve.weights "merged" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-llm
+  labels: { app: {{ .Release.Name }}-llm }
+spec:
+  replicas: 1
+  progressDeadlineSeconds: {{ .Values.serve.progressDeadlineSeconds }}
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: {{ .Release.Name }}-llm }
+  template:
+    metadata:
+      labels: { app: {{ .Release.Name }}-llm }
+    spec:
+      serviceAccountName: {{ .Values.serviceAccountName }}
+      {{- if not $merged }}
+      initContainers:
+        {{- include "ergo.fetchWeights" . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: server
+          image: "{{ .Values.serve.image.repository }}:{{ .Values.serve.image.tag }}"
+          imagePullPolicy: {{ .Values.serve.image.pullPolicy }}
+          command: ["vllm"]
+          args: {{ toJson .Values.serve.args }}
+          env:
+            - { name: MODEL_NAME, value: {{ .Values.serve.modelName | quote }} }
+            {{- with .Values.serve.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            failureThreshold: 120
+          resources: {{ toJson .Values.resources }}
+          volumeMounts:
+            {{- if $merged }}
+            - { name: work, mountPath: /models, subPath: {{ .Values.merge.outDir | quote }}, readOnly: true }
+            {{- else }}
+            - { name: weights, mountPath: /models, readOnly: true }
+            {{- end }}
+            - { name: dshm, mountPath: /dev/shm }
+      volumes:
+        {{- include "ergo.nodeVolumes" . | nindent 8 }}
+        - name: dshm
+          emptyDir: { medium: Memory, sizeLimit: {{ .Values.shmSize }} }
+      {{- include "ergo.placement" . | nindent 6 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-llm
+spec:
+  type: ClusterIP
+  selector: { app: {{ .Release.Name }}-llm }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+{{- end }}

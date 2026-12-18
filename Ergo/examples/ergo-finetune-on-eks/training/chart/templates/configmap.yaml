@@ -1,0 +1,12 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+{{- if has .Values.workload (list "train" "merge") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-files
+data:
+  recipe.yaml: {{ required "files.recipe is required (--set-file)" .Values.files.recipe | quote }}
+  merge_adapter.py: {{ required "files.mergeAdapter is required (--set-file)" .Values.files.mergeAdapter | quote }}
+  make_tiny_checkpoint.py: {{ required "files.makeTinyCheckpoint is required (--set-file)" .Values.files.makeTinyCheckpoint | quote }}
+{{- end }}

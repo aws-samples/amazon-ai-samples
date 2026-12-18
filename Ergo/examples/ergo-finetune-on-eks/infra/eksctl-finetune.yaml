@@ -1,0 +1,36 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# AWS access for the fine-tuning pods. Rendered by scripts/finetune.sh prep with envsubst (values from config.env).
+# Same cluster metadata as the inference sample's files, so eksctl adds to that cluster.
+#  - one service account with an EKS Pod Identity
+#  - it can read the original weights, and read and write this sample's own prefix. Nothing else.
+# The GPU node group blocks the instance metadata service for pods, so this is the pods' only AWS access.
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: ${CLUSTER_NAME}
+  region: ${AWS_REGION}
+iam:
+  podIdentityAssociations:
+    - namespace: ${NAMESPACE}
+      serviceAccountName: ${FINETUNE_SERVICE_ACCOUNT}
+      createServiceAccount: true
+      roleName: ${CLUSTER_NAME}-ergo-finetune
+      tags:
+        project: ergo-finetune
+      permissionPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ListTheTwoPrefixes
+            Effect: Allow
+            Action: ["s3:ListBucket"]
+            Resource: ["arn:aws:s3:::${ERGO_WEIGHTS_BUCKET}"]
+            Condition: { StringLike: { "s3:prefix": ["${ERGO_WEIGHTS_PREFIX}*", "${FINETUNE_PREFIX}*"] } }
+          - Sid: ReadWeights
+            Effect: Allow
+            Action: ["s3:GetObject"]
+            Resource: ["arn:aws:s3:::${ERGO_WEIGHTS_BUCKET}/${ERGO_WEIGHTS_PREFIX}*"]
+          - Sid: ReadAndWriteOwnPrefix
+            Effect: Allow
+            Action: ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"]
+            Resource: ["arn:aws:s3:::${ERGO_WEIGHTS_BUCKET}/${FINETUNE_PREFIX}*"]
