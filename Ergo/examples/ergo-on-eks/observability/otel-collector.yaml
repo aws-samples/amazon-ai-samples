@@ -3,6 +3,7 @@
 # OpenTelemetry collector (AWS Distro for OpenTelemetry). One Deployment that
 #   - receives traces over OTLP from vLLM (and, later, Codex) and forwards them to Jaeger,
 #   - scrapes vLLM's /metrics and the NVIDIA DCGM exporter and re-exposes them on :8889 for Prometheus.
+# The release name and namespace in the vLLM scrape target come from GPU_RELEASE and NAMESPACE (config.env); scripts/observability.sh renders this file to .rendered/ before applying it.
 # ClusterIP only: nothing here is reachable from outside the cluster. In production, swap the Jaeger and Prometheus
 # exporters for AWS X-Ray and Amazon Managed Service for Prometheus (awsxray / prometheusremotewrite + Pod Identity).
 apiVersion: v1
@@ -24,8 +25,8 @@ data:
               scrape_interval: 15s
               metrics_path: /metrics
               static_configs:
-                - targets: ["ergo-gpu-llm.ergo-demo.svc.cluster.local:80"]
-                  labels: { service: ergo-vllm, release: ergo-gpu }
+                - targets: ["${GPU_RELEASE}-llm.${NAMESPACE}.svc.cluster.local:80"]
+                  labels: { service: ergo-vllm, release: ${GPU_RELEASE}, namespace: ${NAMESPACE} }
             - job_name: dcgm
               scrape_interval: 15s
               static_configs:

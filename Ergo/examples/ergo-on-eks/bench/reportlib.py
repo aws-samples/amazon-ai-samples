@@ -186,7 +186,7 @@ def make_charts(R):
     if s7:
         pp = [(x["prompt_tokens"], x["ttft_p50"]) for x in s7 if x.get("status") == "done" and x.get("prompt_tokens")]; src = "S7 context ladder"
     if not pp and s8:
-        pp = [(x["prompt_tokens"], x["ttft_cold"]) for x in s8 if x.get("prompt_tokens") and x.get("ttft_cold") is not None]; src = "S8 cold turns (S7 not run)"
+        pp = [(x["prompt_tokens"], x["ttft_cold"]) for x in s8 if x.get("prompt_tokens") and x.get("ttft_cold") is not None]; src = "S8 cold turns"
     if pp: out.append(("ttft-vs-prompt-size", "TTFT vs prompt size", line_chart(
         "Time to first token vs prompt size (%s)" % src, "prompt tokens", "seconds", [dict(name="TTFT, no cache", pts=pp)])))
     if s8: out.append(("cache-warm-vs-cold", "Warm vs cold cache TTFT", line_chart(
@@ -281,7 +281,7 @@ def findings(R):
         else: L.append("Throughput was still growing at %d streams (%s tokens/s), so the saturation point is above the tested range." % (s6[-1]["conc"], num(s6[-1]["agg_tok_s"])))
         a, b = s6[0], s6[-1]
         if a["ttft"]["p50"] and b["ttft"]["p50"]:
-            L.append("Time to first token (median) goes from %s s at %d stream(s) to %s s at %d (%.1fx): extra streams wait for a free slot." % (num(a["ttft"]["p50"], 2), a["conc"], num(b["ttft"]["p50"], 2), b["conc"], b["ttft"]["p50"] / a["ttft"]["p50"]))
+            L.append("Time to first token (median) goes from %s s at %d stream(s) to %s s at %d (%.1fx): extra streams wait in the server queue." % (num(a["ttft"]["p50"], 2), a["conc"], num(b["ttft"]["p50"], 2), b["conc"], b["ttft"]["p50"] / a["ttft"]["p50"]))
     pts = []
     if s7: pts = [(x["prompt_tokens"], x["ttft_p50"]) for x in s7 if x.get("status") == "done" and x.get("prompt_tokens")]
     src = "context ladder"
@@ -291,7 +291,9 @@ def findings(R):
         if x1 > x0: L.append("Time to first token grows with prompt size (%s): %s s at %d tokens, %s s at %d tokens, about %.0f ms per 1,000 tokens." % (src, num(y0, 2), x0, num(y1, 2), x1, (y1 - y0) / (x1 - x0) * 1e6))
     if s8:
         x = s8[-1]
-        if x["ttft_warm"] and x["ttft_cold"]: L.append("The prefix cache works: on turn %d the first token takes %s s warm vs %s s cold (%.1fx faster)." % (x["turn"], num(x["ttft_warm"], 2), num(x["ttft_cold"], 2), x["ttft_cold"] / x["ttft_warm"]))
+        if x["ttft_warm"] and x["ttft_cold"]:
+            if x["warm_max"] < x["cold_min"]: L.append("The prefix cache works: on turn %d the first token takes %s s warm vs %s s cold (medians, %.1fx faster; the ranges do not overlap)." % (x["turn"], num(x["ttft_warm"], 2), num(x["ttft_cold"], 2), x["ttft_cold"] / x["ttft_warm"]))
+            else: L.append("The prefix-cache test shows no effect on turn %d: first token %s s warm vs %s s cold (medians), and the min-max ranges overlap, so the difference is not evidence." % (x["turn"], num(x["ttft_warm"], 2), num(x["ttft_cold"], 2)))
     bad = []
     for k, lab in (("s2", "chat"), ("s6", "sweep")):
         r = R.get(k)

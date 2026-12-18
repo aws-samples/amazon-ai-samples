@@ -200,7 +200,7 @@ The weights take this path later, when a GPU node starts:
 S3 bucket ──► S3 gateway endpoint ──► init container (aws s3 sync) ──► the node's disk ──► GPU memory
 ```
 
-- The **S3 gateway endpoint** (created in chapter 5) keeps the copy on the AWS network. Without it the 626 GB would go through the NAT
+- The **S3 gateway endpoint** (created in chapter 5) sends the copy to S3 directly. Without it the 626 GB would go through the NAT
   gateway and cost about $28 per copy.
 - Only one identity in the cluster can read the weights: the service account `ergo-vllm`, through EKS Pod Identity, and only the
   `ergo-mxfp4/` prefix. Nodes and other pods cannot.

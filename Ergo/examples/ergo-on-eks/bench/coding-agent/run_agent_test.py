@@ -34,7 +34,7 @@ CODEX_MODELS_URL = "https://raw.githubusercontent.com/openai/codex/rust-v0.175.0
 CODEX_MODELS_SHA256 = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068"
 CODEX_BASE_MODEL = "gpt-5.5"   # the entry the model under test starts from
 MARK = ">>>>> S12 "
-ARTIFACT_FILES = ("agent.jsonl", "agent.stderr", "model.patch")   # the only files agent-run.sh sends back in the pod log
+ARTIFACT_FILES = ("agent.jsonl", "agent.stderr", "model.patch", "tokens.json")   # the only files agent-run.sh sends back in the pod log
 ARTIFACT_MAX_BYTES = 64 << 20                                      # per file, after decompression
 _TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*")             # task ids become directory names
 _SAFE = re.compile(r"[A-Za-z0-9_.:/=,@%+\-]+")
@@ -71,7 +71,8 @@ Rules:
 - Make the smallest correct change to the library code. Do not edit or add test files; hidden tests will check your fix.
 - Python is in a conda environment. Run Python like this: `source /opt/miniconda3/bin/activate && conda activate testbed && python ...`
 - You may write a small throwaway script to reproduce the issue, but delete it before you finish.
-- When the fix is in place, stop. Do not commit.
+- Before you stop, run the existing test files for the code you changed (the whole test file or directory, not one test) and fix any test that your change broke.
+- When the fix is in place and those tests pass, stop. Do not commit.
 {net_rule}
 <issue>
 {problem}
@@ -218,7 +219,7 @@ def wait_job(a, name, deadline):
 
 def parse_codex(jsonl):
     """Turns, tool calls and token usage from `codex exec --json` events. Unknown events are counted, not fatal."""
-    turns = cmds = net = 0; use = dict(input=0, cached=0, output=0, reasoning=0); errors = []
+    turns = cmds = net = 0; use = dict(input=0, cached=0, output=0, reasoning=0); errors = []; failed = False
     for line in jsonl.splitlines():
         try: e = json.loads(line)
         except Exception: continue
@@ -230,8 +231,19 @@ def parse_codex(jsonl):
         elif ty in ("item.completed", "item.started") and (e.get("item") or {}).get("type") == "command_execution" and ty == "item.completed":
             cmds += 1; net += bool(NET_CMD.search((e.get("item") or {}).get("command") or ""))
         elif ty in ("error", "turn.failed"):
-            errors.append(json.dumps(e)[:300])
-    return dict(turns=turns, commands=cmds, network_commands=net, tokens=use, errors=errors[:5])
+            errors.append(json.dumps(e)[:300]); failed = failed or ty == "turn.failed"
+    return dict(turns=turns, commands=cmds, network_commands=net, tokens=use, errors=errors[:5], failed=failed)
+
+
+def parse_rollout_tokens(line):
+    """Codex prints usage only when a turn completes, so a turn cut off by the time limit or a failure records none.
+    agent-run.sh saves the last `token_count` line of Codex's own session log (tokens.json); this reads it.
+    Line format follows Codex CLI's session log; returns None if a line does not match."""
+    try:
+        u = json.loads(line)["payload"]["info"]["total_token_usage"]
+        return dict(input=u.get("input_tokens", 0), cached=u.get("cached_input_tokens", 0), output=u.get("output_tokens", 0), reasoning=u.get("reasoning_output_tokens", 0))
+    except Exception:
+        return None
 
 
 def read_artifacts(logs):
@@ -283,7 +295,13 @@ def run_attempt(a, t, attempt, ts, outdir):
                    patch_bytes=len(files.get("model.patch", "")), codex=parse_codex(files.get("agent.jsonl", "")),
                    agent_s=(phases["patch"] - phases["agent"]) if {"agent", "patch"} <= phases.keys() else None,
                    eval_s=(phases["done"] - phases["eval"]) if {"eval", "done"} <= phases.keys() else None)
+        cx = res["codex"]
+        if not cx["tokens"]["input"]:  # no completed turn: take the usage from Codex's session log, else say so
+            tk = parse_rollout_tokens(files.get("tokens.json", "").strip().splitlines()[-1]) if files.get("tokens.json", "").strip() else None
+            if tk: cx["tokens"] = tk; cx["tokens_from"] = "session log"
+            else: cx["tokens_missing"] = True
         if res["agent_exit"] == 124: res["note"] = "agent hit the %d s time limit" % a.agent_timeout
+        elif cx["failed"] and not res.get("note"): res["note"] = "the agent's turn failed: " + (cx["errors"][-1] if cx["errors"] else "unknown")[:160]
         patch = files.get("model.patch", "")
         if a.egress == "locked" and patch.strip():
             en = name[:61].rstrip("-") + "-e"; t1 = time.time()
@@ -335,6 +353,9 @@ def tok(res, k): return sum(((x.get("codex") or {}).get("tokens") or {}).get(k, 
 def build_report(a, R, ts):
     d = rl.Doc(); res = R["tasks"]; n = len(res)
     p1 = sum(r["pass_first"] for r in res); pa = sum(r["pass_any"] for r in res)
+    allx = [x for r in res for x in r["attempts"]]; nat = len(allx)
+    lim = sum(x.get("agent_exit") == 124 for x in allx); limp = sum(x.get("agent_exit") == 124 and x.get("patch_bytes", 0) > 0 for x in allx)
+    nomiss = sum(bool((x.get("codex") or {}).get("tokens_missing")) for x in allx)
     d.h(1, "S12 coding-agent harness: run %s" % ts)
     d.quote(a.target_label)
     if a.stand_in: d.quote("Stand-in model, NOT Ergo. These pass rates say nothing about Ergo's quality.")
@@ -342,7 +363,10 @@ def build_report(a, R, ts):
         "Resolved on the first try: %d of %d (%.0f%%)." % (p1, n, 100.0 * p1 / n if n else 0),
         "Resolved within %d attempts: %d of %d (%.0f%%)." % (a.attempts, pa, n, 100.0 * pa / n if n else 0),
         "Tokens: %s input (%s cached), %s output, over %d attempts." % (f"{tok(res,'input'):,}", f"{tok(res,'cached'):,}", f"{tok(res,'output'):,}", sum(len(r["attempts"]) for r in res)),
-        "Wall time: %.1f min with %d tasks in parallel." % (R["wall_s"] / 60, a.parallel)])
+        "Wall time: %.1f min with %d tasks in parallel." % (R["wall_s"] / 60, a.parallel)]
+        + (["WARNING: %d of %d attempts stopped at the %d s agent time limit (%d of them had made a patch). Their commands are counted, but a time-limited run may not have finished its work."
+            % (lim, nat, a.agent_timeout, limp)] if lim else [])
+        + (["%d attempts have no token count (turn cut off, no usage in the session log); the token totals above are low by that much." % nomiss] if nomiss else []))
     d.h(2, "Run details")
     d.table(["Setting", "Value"], [("Model", a.model), ("Endpoint (from the pods)", a.endpoint), ("Coding tool", "Codex CLI %s (`codex exec --json`, wire API %s, reasoning %s)" % (CODEX_VERSION, a.wire_api, a.reasoning)),
         ("Context / max output", "%s / %s tokens" % (f"{a.ctx:,}", f"{a.max_out:,}")), ("Agent time limit", "%d s per attempt" % a.agent_timeout),

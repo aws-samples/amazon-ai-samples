@@ -111,10 +111,10 @@ files with ordinary shell commands, which worked on 24 real bugs.
 |---|---|---|
 | `max_tokens` | leave room for thinking: 1,024 or more for short answers | Ergo thinks before it answers. With a limit of 64 tokens every answer was cut off before it began. |
 | The answer field | read `content`; treat `reasoning` as optional detail | they are separate fields on purpose |
-| Conversation shape | keep the beginning of the conversation identical from call to call (system prompt, tools, earlier turns) | the prefix cache reuses it; in the coding-agent test 95% of input tokens came from the cache |
+| Conversation shape | keep the beginning of the conversation identical from call to call (system prompt, tools, earlier turns) | the prefix cache reuses it; in the [100-bug coding-agent report](../sample-reports/coding-agent-100-bugs-report.html) about 96% of input tokens came from the cache |
 | Parallel requests | send many at once | total speed rose from 60 tokens/s with 1 request to 723 with 32, on the same node at the same price |
 | Context | keep each conversation under 131,072 tokens, or raise `--max-model-len` and accept fewer parallel conversations | the KV cache is shared by all live conversations |
-| Missing tool calls | when you expected a tool call and the reply has none, retry | in a test of 1,640 calls, about 1 in 100 at 32 parallel tasks came back with the right arguments as plain text and no `tool_calls`; none did at 1 or 8 tasks |
+| Missing tool calls | when you expected a tool call and the reply has none, retry | in a test of 1,640 calls, about 1 in 100 at 32 parallel tasks came back with the right arguments as plain text and no `tool_calls`; none did at 1 task |
 
 ## What speed to expect
 
@@ -122,15 +122,15 @@ Measured on one p6-b200.48xlarge:
 
 | Requests at once | Output tokens per second, all requests together | Cost per 1M output tokens at an example price of $113.67 an hour |
 |---|---|---|
-| 1 | 60 | about $526 |
+| 1 | 60 | about $529 |
 | 4 | 163 | about $194 |
 | 16 | 411 | about $77 |
 | 32 | 723 | about $44 |
 
 These are for the default settings (Marlin). Without `--moe-backend=marlin` the same node gave 77 / 218 / 534 / 932 tokens per second,
-about 30% more; chapter 6 has the trade-off.
+about 30% more (a run note, no report is included); chapter 6 has the trade-off.
 
-First token: 0.35 s for a short prompt with one request. Long prompts: the first answer token, thinking included, took 3.7 s at 1,000
+First token: 0.21 s (median) for a short prompt with one request in the [gate checks report](../sample-reports/gate-checks-report.md), (3 requests; that report does not say whether thinking is counted). Timed to the first non-empty content chunk, the serving-scenarios report shows about 3 s at 1 stream. Long prompts: the first answer token, thinking included, took 3.7 s at 1,000
 prompt tokens and 11.2 s at 113,000.
 
 ## Before you let anyone else call it
@@ -139,5 +139,4 @@ prompt tokens and 11.2 s at 113,000.
 - **Do not put a load balancer or an ingress in front of it as it is.** If other teams or systems need it, add an authenticating layer
   first (an API gateway or a model gateway with per-caller keys), keep it on private networking, and restrict which namespaces may
   reach the Service with a network policy.
-- **Prompts stay in your VPC.** Nothing in this setup sends prompts or completions outside the cluster. The dashboards record counts
-  and timings, not content.
+- **The dashboards record counts and timings, not content.**

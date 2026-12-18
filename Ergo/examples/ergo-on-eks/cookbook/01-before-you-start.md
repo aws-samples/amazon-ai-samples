@@ -65,12 +65,18 @@ cd amazon-ai-samples/Ergo/examples/ergo-on-eks
 Later chapters add four more variables when you have a bucket and a Capacity Block. Replace `us-east-2` with your Region and `<your-12-digit-account-id>` with your account id, then run:
 
 ```bash
-export AWS_REGION=us-east-2          # your region; the repository's default is us-west-2, so always set this
+export AWS_REGION=us-east-2          # your region; the same default is in config.env
 export A=<your-12-digit-account-id>  # passed to every script as --account $A
 # export AWS_PROFILE=<your-profile>  # if you do not use the default credentials
 ```
 
-Other settings (cluster name `ergo-slim`, namespace `ergo-demo`, node sizes, Kubernetes 1.35) have defaults in
+> **Use one region everywhere.** `AWS_REGION` must be the region of your Capacity Block, your EKS cluster and your S3 weights
+> bucket. Capacity Block offers are per region and per Availability Zone, so a script that looks in another region finds no
+> offers. Set the region once, in [`config.env`](../config.env) (default `us-east-2`). Every script reads that file. If
+> `AWS_REGION` is already exported in your shell, that value wins over `config.env`. `scripts/gpu-nodegroup.sh` prints the
+> region it uses on its first line.
+
+Other settings (cluster name `ergo-on-eks`, namespace `ergo-demo`, node sizes, Kubernetes 1.35) have defaults in
 [`config.env`](../config.env). You can leave them as they are.
 
 ## Validation
