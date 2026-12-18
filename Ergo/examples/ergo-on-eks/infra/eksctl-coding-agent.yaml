@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-# S12 coding-agent harness: extra pieces added to the slim-demo cluster. Rendered by scripts/coding-agent-infra.sh with envsubst
+# S12 coding-agent harness: extra pieces added to the cluster. Rendered by scripts/coding-agent-infra.sh with envsubst
 # (variables from config.env). Same metadata as infra/eksctl-cluster.yaml, so eksctl adds to the existing cluster.
 #  - "sandbox" node group: runs one SWE-bench task container per Job. Tainted so nothing else lands there.
 #  - EKS Pod Identity agent add-on (used by the GPU node group's weights-read identity).

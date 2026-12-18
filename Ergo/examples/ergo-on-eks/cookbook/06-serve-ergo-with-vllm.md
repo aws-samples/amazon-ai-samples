@@ -44,7 +44,7 @@ kubectl get node -l workload=accelerator -o jsonpath='{.items[0].status.allocata
 > `== reservation`<br>
 > `<cr-id>   p6-b200.48xlarge   us-east-2b   active   2026-12-12T11:30:00+00:00   2026-12-13T11:30:00+00:00`<br>
 > `== node group`<br>
-> `ergo-slim   gpu   ACTIVE   ...   MIN 0   MAX 1   DESIRED 1   p6-b200.48xlarge   AL2023_x86_64_NVIDIA`<br>
+> `ergo-on-eks   gpu   ACTIVE   ...   MIN 0   MAX 1   DESIRED 1   p6-b200.48xlarge   AL2023_x86_64_NVIDIA`<br>
 > `== scheduled actions`<br>
 > `EKS Node Group Capacity Scaledown Before Reservation End   2026-12-13T10:50:00+00:00   0`<br>
 > `== nodes`<br>
@@ -148,6 +148,8 @@ containers:
   command: [vllm]
   args: [serve, /models, ...flags below...]
   resources: {requests: {cpu: 96, memory: 800Gi}, limits: {nvidia.com/gpu: 8}}
+  startupProbe:   {httpGet: {path: /health, port: 8080}, periodSeconds: 10, failureThreshold: 180}   # up to 30 min to load
+  livenessProbe:  {httpGet: {path: /health, port: 8080}, periodSeconds: 30, failureThreshold: 6}     # restart if silent for 3 min
   readinessProbe: {httpGet: {path: /health, port: 8080}}           # no traffic until the model is loaded
 volumes:
 - {name: models, hostPath: {path: /var/lib/ergo-weights}}           # on the node's 1,500 GB disk
@@ -167,17 +169,34 @@ All of them are in [`serving/chart/values-ergo-vllm.yaml`](../serving/chart/valu
 | `--enable-expert-parallel` | gives each GPU 32 of Ergo's 256 experts whole, instead of a slice of every expert | **required.** Without it vLLM crashes at start-up; the pull request that added Ergo to vLLM lists it as required with more than one GPU |
 | `--moe-backend=marlin` | picks the routine that runs the 4-bit experts | optional. Every result in this cookbook was measured with it, and it starts fastest. See "A faster option" below |
 | `--max-model-len=131072` | the context length served | Ergo supports up to 1,048,576; a larger value leaves less room for parallel conversations |
+| `--max-num-seqs=32` (chart value `vllm.maxNumSeqs`) | the most requests vLLM works on at the same time; more wait in a queue | a starting value for about 12 parallel coding agents. Swept at 16 to 256; see the note below |
 | `--gpu-memory-utilization=0.92` | how much of each GPU vLLM may use | leaves headroom on each card |
-| `--enable-prefix-caching` | reuses the part of a conversation it has already processed | agents resend the whole conversation on every step; 95% of input tokens came from this cache in the coding-agent test |
+| `--enable-prefix-caching` | reuses the part of a conversation it has already processed | agents resend the whole conversation on every step; about 96% of input tokens came from this cache in the [100-bug coding-agent report](../sample-reports/coding-agent-100-bugs-report.html) |
 | `--enable-auto-tool-choice`, `--tool-call-parser=ergo` | turn Ergo's tool-call text into OpenAI-style function calls | needed by any client that uses tools |
 | `--reasoning-parser=ergo` | returns Ergo's thinking in its own field, separate from the answer | so clients do not show or parse the thinking as the answer |
 | `--disable-custom-all-reduce` and two `VLLM_ALLREDUCE_*` settings | use the plain method for combining results across GPUs | a conservative choice. Every start behind this cookbook used them; they may not be needed |
 | `--otlp-traces-endpoint=...` and three `OTEL_*` settings | send one trace per request to the collector from chapter 4 | harmless if chapter 4 was skipped: vLLM starts normally and drops the traces |
 
 > **These settings are a working baseline, not a tuned configuration.** Apart from the comparison in "A faster option" below,
-> alternatives were not compared for speed or cost. Three limits are left at vLLM's own defaults: at most **128 requests at once**
-> (`--max-num-seqs` is not set; 128 is the default in this build's source code, and the log does not print it), **16,384 tokens per batch step** (from the start-up log), and room for about 5.5 million tokens of
+> alternatives were not compared for speed or cost, except `--max-num-seqs` (below). Two limits are left at vLLM's own defaults:
+> **16,384 tokens per batch step** (from the start-up log), and room for about 5.5 million tokens of
 > conversations in the KV cache at `--gpu-memory-utilization=0.92`.
+>
+> **`--max-num-seqs`.** The chart sets it to 32; vLLM's own default is higher (the log does not print it). In the sweep, one run each of 16, 32, 64, 128 and 256 was measured on the same node (p6-b200.48xlarge, the
+> only node type that ran; p5en.48xlarge was not tried), with 0 failed requests. Total output tokens per second:
+>
+> | Streams at once | 16 | 32 | 64 | 128 | 256 |
+> |---|---|---|---|---|---|
+> | 32 | 582 | 883 | 889 | 779 | 890 |
+> | 64 | 621 | 992 | 1,377 | 1,460 | 1,341 |
+> | 128 | 635 | 1,004 | 1,563 | 2,053 | 2,008 |
+>
+> At 32 streams, 32, 64 and 256 are within 5% of each other, so 32 is enough for about 12 coding agents. At 64 or 128 streams, 128 gave
+> about 1.5 times the tokens per second of 32 at 64 streams (1,460 against 992) and 2 times at 128 streams (2,053 against 1,004), with a lower p95 time to first token (17 s against 19 s at 64 streams; 23 s against 35 s at
+> 128). 256 was not better than 128. The coding-agent score (first try 17, 17 and 18 of 24 at 32, 64 and 128) differs by 1 bug, which is within run-to-run
+> noise. No single value wins at every load, so choose by how many streams you expect. One run per value. Full tables, cost per million tokens and the pick:
+> [`sample-reports/max-num-seqs-sweep-report.html`](../sample-reports/max-num-seqs-sweep-report.html) and a how-to for running the sweep yourself in
+> [`docs/max-num-seqs-sweep-plan.md`](../docs/max-num-seqs-sweep-plan.md). To change it: `--set vllm.maxNumSeqs=128`.
 
 > [!IMPORTANT]
 > Do not remove `--enable-expert-parallel`. Without it vLLM crashes at every start with
@@ -185,8 +204,8 @@ All of them are in [`serving/chart/values-ergo-vllm.yaml`](../serving/chart/valu
 
 ### A faster option: leave out `--moe-backend=marlin`
 
-Without that line vLLM picks its own routine for the experts (FlashInfer TRTLLM-Gen on B200). Measured on the same
-node, with expert parallel on:
+Without that line vLLM picks its own routine for the experts (FlashInfer TRTLLM-Gen on B200). Run note from the same
+node, with expert parallel on (one run; no report is included for the right-hand column, so treat it as a lead to test yourself):
 
 | | With `--moe-backend=marlin` (the default here) | Without it |
 |---|---|---|
@@ -212,7 +231,7 @@ The model is very large, but only a small part of it works on each token.
 |---|---|
 | Attention | cut into 8 slices, one per GPU (tensor parallel) |
 | The 256 experts | shared out whole: experts 0 to 31 on GPU 0, 32 to 63 on GPU 1, and so on (expert parallel) |
-| What is left on each GPU, about 75 GiB | the KV cache: the working memory of live conversations |
+| What is left on each GPU, about 80 GiB | the KV cache: the working memory of live conversations |
 
 **Start-up, measured.**
 

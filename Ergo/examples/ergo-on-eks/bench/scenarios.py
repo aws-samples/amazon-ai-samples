@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: MIT-0
 """Quick scenario runner for an OpenAI-compatible endpoint (stdlib only).
 
-Runs the fast scenarios of the scenario list (1, 2, 4, 5, 6, 7, 8), lists the rest as
-skipped with a reason, and writes a markdown report plus a JSON file with the raw numbers.
-Every scenario has a cost tier (cheap / moderate / expensive, judged on real Ergo). Expensive ones are skipped
-unless you opt in with --include-expensive or name them in --run. See --list.
+Runs the scenarios of the scenario list (1, 2, 4, 5, 6, 7, 8, 18), reports only those that ran, and writes a markdown
+report plus a JSON file with the raw numbers.
+Every scenario has a cost tier (cheap / moderate / expensive, judged on real Ergo). Expensive ones run only if
+you opt in with --include-expensive or name them in --run. See --list.
 Normally started through scripts/run-scenarios.sh, which sets up the port-forward.
 Every knob is a flag with an env-var default, so the same runner can point at real Ergo later.
 """
@@ -31,56 +31,24 @@ TOOL_PROMPTS = ["What's the weather in Paris?", "Tell me the weather in Tokyo.",
 # Cost tiers judge a run on real Ergo on one 8-GPU node bought as a Capacity Block (paid upfront, price changes daily),
 # with 626 GB of weights and an 1800 s ready timeout.
 # Scenarios without a measured cost say "not measured".
-# impl=True: this runner can run it. Otherwise `skip` is the reason it is not run even when opted in.
 UNK = "not measured"
 SCENARIOS = [
-    dict(n=1, name="Pod boot / cold start", tier="moderate", impl=True,
+    dict(n=1, name="Pod boot / cold start", tier="moderate",
          why="Pulls 626 GB of weights; the engine ready timeout is up to 1800 s.", cost="up to 0.5 h of block time per cold start (1800 s ready timeout)"),
-    dict(n=2, name="Chat + streaming", tier="cheap", impl=True,
+    dict(n=2, name="Chat + streaming", tier="cheap",
          why="A few short requests.", cost="minutes of block time (first 30 to 60 min of a block)"),
-    dict(n=3, name="Reasoning parser", tier="cheap", impl=False,
-         skip="Needs Ergo with `--reasoning-parser=ergo`. The stand-in emits no thinking block.",
-         why="A few requests once the parser flag is on.", cost="minutes of block time (first 30 to 60 min of a block)"),
-    dict(n=4, name="Single tool call", tier="cheap", impl=True,
+    dict(n=4, name="Single tool call", tier="cheap",
          why="A small fixed set of prompts.", cost="minutes of block time (first 30 to 60 min of a block)"),
-    dict(n=5, name="Streaming tool call", tier="cheap", impl=True,
+    dict(n=5, name="Streaming tool call", tier="cheap",
          why="A few streaming requests.", cost="minutes of block time (first 30 to 60 min of a block)"),
-    dict(n=6, name="Concurrency sweep", tier="moderate", impl=True,
+    dict(n=6, name="Concurrency sweep", tier="moderate",
          why="Sweeps 1 to 32+ concurrent streams, each level with a fixed prompt set.", cost="run length " + UNK),
-    dict(n=7, name="Context ladder", tier="expensive", impl=True,
-         why="Rungs up to 1,048,576 tokens. Prefill is compute-heavy, and 1M may not fit on H200 (unconfirmed), so a run can be wasted.",
+    dict(n=7, name="Context ladder", tier="expensive",
+         why="Rungs from 1,000 up to 115,000 tokens (set with --ctx-tokens). Prefill is compute-heavy, so a long run can be wasted.",
          cost="long prefill per rung, hours " + UNK),
-    dict(n=8, name="Prefix cache / multi-turn", tier="cheap", impl=True,
+    dict(n=8, name="Prefix cache / multi-turn", tier="cheap",
          why="A few multi-turn chats.", cost="run length " + UNK + "; expected minutes"),
-    dict(n=9, name="A2A / high-volume tool-call layer", tier="moderate", impl=False,
-         skip="Needs a router/gateway and an agent simulator. Neither exists yet.",
-         why="About 40 calls per synthetic user task, plus a router to build.", cost="run length " + UNK),
-    dict(n=10, name="Graceful degradation / fallback tier", tier="moderate", impl=False,
-         skip="Needs a gateway plus a second (primary) endpoint and failure injection.",
-         why="Needs a second endpoint and failover and fail-back tests.", cost="API spend on the primary endpoint " + UNK),
-    dict(n=11, name="Soak, failure and recovery", tier="expensive", impl=False,
-         skip="Runs 1 to 4 hours. Also only meaningful with the 626 GB weight pull.",
-         why="Holds the node for hours, and every pod or node kill repeats the 626 GB pull.", cost="1 to 4 h of an 8-GPU node (8 to 32 GPU-hours) plus repeat pulls"),
-    dict(n=12, name="Coding-agent harness end to end", tier="expensive", impl=False,
-         skip="Runs separately with scripts/run-coding-agent.sh (Codex CLI on SWE-bench Verified tasks in sandbox Jobs; needs scripts/coding-agent-infra.sh up). See cookbook/07-test-it.md.",
-         why="Long, stateful agent runs; max_tokens 32768 to 131072 per turn.", cost="hours " + UNK),
-    dict(n=13, name="Standard benchmark suite", tier="expensive", impl=False,
-         skip="SWE-bench and similar need Ergo-class quality, sandboxes and hours.",
-         why="SWE-bench, DeepSWE or Terminal-Bench style suites; expensive.", cost="hours of block time " + UNK),
-    dict(n=14, name="Head-to-head vs a second endpoint", tier="expensive", impl=False,
-         skip="Needs the same model behind a second endpoint.",
-         why="Same 100 to 200 prompts to both endpoints, so it pays API spend and block time.", cost="API spend plus block time " + UNK),
-    dict(n=15, name="Cost and capacity economics", tier="cheap", impl=False,
-         skip="Needs measured GPU throughput and the capacity-block price.",
-         why="Analysis of earlier runs; no new GPU time of its own.", cost="no extra GPU time (inputs come from scenarios 6 and 7)"),
-    dict(n=16, name="Multi-tenant, batch and compliance proofs", tier="moderate", impl=False,
-         skip="Platform work (KubeCost, VPC Flow Logs), not model testing.",
-         why="KubeCost, flow logs and a nightly batch on idle capacity; mostly platform work.", cost="GPU time " + UNK),
-    dict(n=17, name="Mixed pool / second model", tier="expensive", impl=False,
-         skip="Needs a second model deployment and a router.",
-         why="A second model means another weights pull and more node capacity; MXFP8 (1,167 GB) does not fit next to MXFP4 on one node.",
-         cost="a second GPU node (one more Capacity Block)"),
-    dict(n=18, name="Accuracy spot checks", tier="cheap", impl=True,
+    dict(n=18, name="Accuracy spot checks", tier="cheap",
          why="About 15 short requests (tool-call validity, JSON validity, one needle prompt, reasoning-leak).", cost="minutes of block time (first 30 to 60 min of a block)"),
 ]
 BY_N = {x["n"]: x for x in SCENARIOS}
@@ -89,7 +57,7 @@ SKIP_EXP = "skipped (expensive, opt-in)"
 
 
 def parse_run(v):
-    """'S11,13' -> [11, 13]; exits on an unknown id."""
+    """'S7,8' -> [7, 8]; exits on an unknown id."""
     out = []
     for t in (v or "").split(","):
         t = t.strip().lstrip("sS")
@@ -113,11 +81,10 @@ def plan(a):
 
 
 def list_scenarios():
-    print("%-3s %-10s %-9s %-42s %s" % ("#", "Tier", "Runner", "Scenario", "Cost driver"))
+    print("%-3s %-10s %-42s %s" % ("#", "Tier", "Scenario", "Cost driver"))
     for x in SCENARIOS:
-        print("%-3d %-10s %-9s %-42s %s" % (x["n"], x["tier"], "yes" if x["impl"] else "no", x["name"], x["cost"]))
-    print("\nExpensive scenarios are skipped unless you pass --include-expensive or name them in --run (e.g. --run S7,S11).")
-    print("'Runner: no' means the runner has no driver for it yet, so it is listed as skipped even when opted in.")
+        print("%-3d %-10s %-42s %s" % (x["n"], x["tier"], x["name"], x["cost"]))
+    print("\nExpensive scenarios run only if you pass --include-expensive or name them in --run (e.g. --run S7).")
 
 
 def confirm_expensive(a, nums):
@@ -138,7 +105,7 @@ def pct(v, p):
     return v[f] + (v[c] - v[f]) * (k - f)
 
 
-def summ(v): return {"n": len(v), "p50": pct(v, 50), "p90": pct(v, 90), "p99": pct(v, 99), "mean": st.mean(v) if v else None}
+def summ(v): return {"n": len(v), "p50": pct(v, 50), "p90": pct(v, 90), "p95": pct(v, 95), "p99": pct(v, 99), "mean": st.mean(v) if v else None}
 
 
 class Client:
@@ -177,7 +144,7 @@ class Client:
         """TTFT is the time to the first non-empty content delta, not the first response byte."""
         body = dict(model=self.model, messages=messages, max_tokens=max_tokens, temperature=0, stream=True,
                     stream_options={"include_usage": True}, **extra)
-        out = dict(ok=False, status=None, ttft=None, e2e=None, gaps=[], n_chunks=0, usage=None, timings=None, err=None, tool_name=None, tool_args="")
+        out = dict(ok=False, status=None, ttft=None, ttft_any=None, e2e=None, gaps=[], n_chunks=0, usage=None, timings=None, err=None, tool_name=None, tool_args="")
         c = self.conn(); t0 = time.perf_counter()
         try:
             c.request("POST", self.prefix + "/v1/chat/completions", json.dumps(body), self.headers)
@@ -196,6 +163,8 @@ class Client:
                 if j.get("usage"): out["usage"] = j["usage"]
                 if j.get("timings"): out["timings"] = j["timings"]
                 ch = j.get("choices") or []
+                dl = (ch[0].get("delta") or {}) if ch else {}
+                if out["ttft_any"] is None and (dl.get("content") or dl.get("reasoning_content") or dl.get("reasoning")): out["ttft_any"] = now - t0  # thinking counts (S8)
                 for tc in ((ch[0].get("delta") or {}).get("tool_calls") or []) if ch else []:
                     f = tc.get("function") or {}
                     out["tool_name"] = out["tool_name"] or f.get("name"); out["tool_args"] += f.get("arguments") or ""
@@ -336,7 +305,7 @@ def s45_tools(c, a):
 def s6_sweep(c, a, sampler):
     out = []
     for conc in a.concurrency:
-        nreq = max(a.min_requests, 2 * conc); res = []; lk = threading.Lock(); idx = [0]
+        nreq = max(a.min_requests, a.requests_per_stream * conc); res = []; lk = threading.Lock(); idx = [0]
         def w():
             while True:
                 with lk:
@@ -377,34 +346,69 @@ def s7_ladder(c, a, n_ctx):
     return out
 
 
-def s8_prefix(c, a, tally):
-    sysm = {"role": "system", "content": "You are a helpful assistant. " + (FILLER * 20)}
-    hist = [sysm]; warm = []
-    for t in range(1, a.turns + 1):  # warm turns first, so the single slot keeps this conversation's cache
-        hist.append({"role": "user", "content": "Turn %d: %s" % (t, PROMPTS[t % len(PROMPTS)])})
-        r = c.stream(hist, a.sweep_max_tokens, cache_prompt=True)
-        tally["sent"] += (r["usage"] or {}).get("prompt_tokens") or 0
-        warm.append((list(hist), r))
-        hist.append({"role": "assistant", "content": "Okay. " + FILLER * 3})
-    rows = []
-    for t, (h, r) in enumerate(warm, 1):  # cold: same length, different first message, so no prefix matches
-        cold = c.stream([{"role": "system", "content": uuid.uuid4().hex + sysm["content"]}] + h[1:], a.sweep_max_tokens, cache_prompt=True)
-        tally["sent"] += (cold["usage"] or {}).get("prompt_tokens") or 0
-        tm = r["timings"] or {}
-        rows.append(dict(turn=t, prompt_tokens=(r["usage"] or {}).get("prompt_tokens"), ttft_warm=r["ttft"], ttft_cold=cold["ttft"],
-                         cache_n=tm.get("cache_n"), prompt_n=tm.get("prompt_n")))
-    return rows
+def filler_text(tok):
+    """Filler text of about `tok` tokens, sized with the same words-per-token estimate as S7."""
+    words = max(1, int(tok / TOKENS_PER_WORD))
+    return " ".join((FILLER * (words // 17 + 1)).split(" ")[:words])
+
+
+def med(v): return st.median(v) if v else None
+
+
+def s8_prefix(c, a, tally, n_ctx=None):
+    """Long shared prefix, `a.prefix_reps` independent conversations. Per turn: warm = history already cached, cold = same history behind a new first line.
+    Rows hold medians in ttft_warm / ttft_cold (what the charts read) and the min and max over the repeats."""
+    ptok, capped = a.prefix_tokens, False
+    if n_ctx:  # turns add about 100 tokens each; leave room for them and the reply
+        room = n_ctx - a.turns * 150 - a.sweep_max_tokens - 100
+        if ptok > room: ptok, capped = max(room, 100), True
+    prefix = filler_text(ptok)
+    first = lambda r: r["ttft_any"] if r["ttft_any"] is not None else r["ttft"]  # first token of any kind: Ergo thinks before it answers
+    per = {t: dict(warm=[], cold=[], pt=None, cn=[], pn=[]) for t in range(1, a.turns + 1)}
+    for _ in range(a.prefix_reps):
+        sysm = {"role": "system", "content": uuid.uuid4().hex + " You are a helpful assistant. " + prefix}
+        pr = c.stream([sysm, {"role": "user", "content": "Reply with OK."}], a.sweep_max_tokens, cache_prompt=True)  # primes the shared prefix, not recorded
+        tally["sent"] += (pr["usage"] or {}).get("prompt_tokens") or 0
+        hist = [sysm]; warm = []
+        for t in range(1, a.turns + 1):  # warm turns first, so the server's prefix cache keeps this conversation
+            hist.append({"role": "user", "content": "Turn %d: %s" % (t, PROMPTS[t % len(PROMPTS)])})
+            r = c.stream(hist, a.sweep_max_tokens, cache_prompt=True)
+            tally["sent"] += (r["usage"] or {}).get("prompt_tokens") or 0
+            warm.append((list(hist), r))
+            hist.append({"role": "assistant", "content": "Okay. " + FILLER * 3})
+        for t, (h, r) in enumerate(warm, 1):  # cold: same length, different first line, so no prefix matches
+            cold = c.stream([{"role": "system", "content": uuid.uuid4().hex + sysm["content"][32:]}] + h[1:], a.sweep_max_tokens, cache_prompt=True)
+            tally["sent"] += (cold["usage"] or {}).get("prompt_tokens") or 0
+            d, tm = per[t], r["timings"] or {}
+            if r["ok"] and first(r) is not None: d["warm"].append(first(r))
+            if cold["ok"] and first(cold) is not None: d["cold"].append(first(cold))
+            d["pt"] = d["pt"] or (r["usage"] or {}).get("prompt_tokens")
+            for k, v in (("cn", tm.get("cache_n")), ("pn", tm.get("prompt_n"))):
+                if v is not None: d[k].append(v)
+    mm = lambda v: (min(v), max(v)) if v else (None, None)
+    return [dict(turn=t, prompt_tokens=d["pt"], ttft_warm=med(d["warm"]), ttft_cold=med(d["cold"]), warm_all=d["warm"], cold_all=d["cold"],
+                 warm_min=mm(d["warm"])[0], warm_max=mm(d["warm"])[1], cold_min=mm(d["cold"])[0], cold_max=mm(d["cold"])[1],
+                 cache_n=med(d["cn"]), prompt_n=med(d["pn"]), prefix_tokens=ptok, prefix_capped=capped, reps=a.prefix_reps) for t, d in per.items()]
 
 
 def parse_prom(text):
-    """Prometheus text -> {metric: value}; labels are dropped (llama-server has none)."""
+    """Prometheus text -> {metric: value}; labels are dropped, labelled `_total` counters are summed."""
     out = {}
     for ln in text.splitlines():
         if ln and not ln.startswith("#"):
             p = ln.split()
-            try: out[p[0].split("{")[0]] = float(p[-1])
+            try:
+                k_ = p[0].split("{")[0]; out[k_] = out.get(k_, 0) + float(p[-1]) if k_.endswith("_total") else float(p[-1])  # vLLM labels counters per engine/model; sum them
             except (ValueError, IndexError): pass
     return out
+
+
+def server_kind(m, props_ok=False):
+    """'vllm' or 'llamacpp' from the /metrics name prefixes (or a /props reply, which only llama-server has); None if unknown."""
+    ks = list(m or {})
+    if any(k.startswith("vllm:") for k in ks): return "vllm"
+    if any(k.startswith("llamacpp:") for k in ks) or props_ok: return "llamacpp"
+    return None
 
 
 def scrape(c):
@@ -415,7 +419,7 @@ def scrape(c):
 class TopSampler(threading.Thread):
     """Every second reads /metrics (queue depth, busy slots, KV cache); every few seconds `kubectl top pod`. Both tagged with the current phase."""
     def __init__(self, a):
-        super().__init__(daemon=True); self.a = a; self.tag = None; self.rows = {}; self.mrows = {}; self.stop = False; self._wake = threading.Event()
+        super().__init__(daemon=True); self.a = a; self.tag = None; self.rows = {}; self.mrows = {}; self.stop = False; self.kind = None; self._wake = threading.Event()
         self.on = bool(a.namespace and shutil.which("kubectl")); self.client = a_client(a)
     def mark(self, t): self.tag = t
     def run(self):
@@ -439,7 +443,8 @@ class TopSampler(threading.Thread):
     def msummary(self, tag):
         v = self.mrows.get(tag)
         if not v: return None
-        mx = lambda k: max(x.get(k, 0) for x in v)
+        mx = lambda k: max(x.get(k, 0) for x in v) if any(k in x for x in v) else None  # None = the server never sent it
+        if self.kind == "vllm": return dict(samples=len(v), processing_max=mx("vllm:num_requests_running"), deferred_max=mx("vllm:num_requests_waiting"), kv_ratio_max=mx("vllm:kv_cache_usage_perc"))
         return dict(samples=len(v), processing_max=mx("llamacpp:requests_processing"), deferred_max=mx("llamacpp:requests_deferred"), kv_ratio_max=mx("llamacpp:kv_cache_usage_ratio"))
 
 
@@ -580,7 +585,7 @@ def collect_raw(R):
 # ---------------------------------------------------------------- report
 def f3(x): return "n/a" if x is None else ("%.3f" % x)
 def f1(x): return "n/a" if x is None else ("%.1f" % x)
-def lat(s): return "%s / %s / %s" % (f3(s["p50"]), f3(s["p90"]), f3(s["p99"])) if s and s["n"] else "n/a"
+def lat(s): return "%s / %s / %s / %s" % (f3(s["p50"]), f3(s["p90"]), f3(s.get("p95")), f3(s["p99"])) if s and s["n"] else "n/a"
 def num_(x, dg=1): return rl.num(x, dg)
 
 
@@ -590,9 +595,9 @@ def stand_in_result(n, R):
     if r is None: return "-", ""
     if isinstance(r, dict) and r.get("status") in ("skipped", "error"): return "-", r.get("note", "")
     if n == 1: return ("created to Ready %ss; init (weights) %ss; server start to Ready %ss; restarts %s" % (f1(r.get("pod_created_to_ready_s")), f1(r.get("init_container_s")),
-            f1(r.get("server_start_to_ready_s")), r.get("restarts", "n/a")), "Image pull and model fetch are fast on this tiny model. Not comparable to a 626 GB pull.")
+            f1(r.get("server_start_to_ready_s")), r.get("restarts", "n/a")), "Cold start to Ready, including the weights copy.")
     if n == 2:
-        return ("%d/%d streams ok; TTFT p50/p90/p99 %s s; ITL p50 %s ms; decode p50 %s tok/s" % (r["stream_ok"], r["stream_n"], lat(r["ttft"]),
+        return ("%d/%d streams ok; TTFT p50/p90/p95/p99 %s s; ITL p50 %s ms; decode p50 %s tok/s" % (r["stream_ok"], r["stream_n"], lat(r["ttft"]),
                 f1(r["itl"]["p50"] * 1000 if r["itl"]["n"] else None), f1(r["decode_tok_s"]["p50"])), "Sequential, one stream at a time.")
     if n == 4: return "%d/%d valid" % (r["valid"], r["n"]), "Strict check: right tool, JSON arguments, `city` string, no extra keys."
     if n == 5: return ("valid" if r["ok"] else "not valid"), r["note"]
@@ -604,8 +609,8 @@ def stand_in_result(n, R):
         d = [x for x in r if x["status"] == "done"]
         return "TTFT p50: %s" % ", ".join("%s tok %ss" % (x["prompt_tokens"], f1(x["ttft_p50"])) for x in d), "Capped at the server context size."
     if n == 8:
-        x = r[-1]; return ("turn %d: warm %ss vs cold %ss (%s of %s prompt tokens evaluated)" % (x["turn"], f3(x["ttft_warm"]), f3(x["ttft_cold"]), x["prompt_n"], x["prompt_tokens"]),
-                "Warm = conversation prefix already cached. Cold = same length, new first message.")
+        x = r[-1]; return ("turn %d: warm median %ss (%s to %s) vs cold median %ss (%s to %s), %d repeats" % (x["turn"], f3(x["ttft_warm"]), f3(x["warm_min"]), f3(x["warm_max"]), f3(x["ttft_cold"]), f3(x["cold_min"]), f3(x["cold_max"]), x["reps"]),
+                "Warm = conversation prefix already cached. Cold = same length, new first line. A difference smaller than the spread is not evidence.")
     if n == 18:
         return "; ".join("%s: %s" % (c["name"], c["status"]) for c in r["checks"]), "Skipped checks say why in section 18."
 
@@ -626,25 +631,25 @@ def build_doc(R, a, ts, charts, V, summary=False):
     """The full report (summary=False) or the one-page review summary (summary=True) as a rl.Doc."""
     d = rl.Doc(); det = R["details"]; sel, why_not = R["selected"], R["why_not"]
     d.h(1, ("Review summary: scenario run %s" if summary else "Scenario run %s") % ts)
-    d.quote(a.target_label)
+    tl = a.target_label or ("CPU stand-in (llama.cpp, SmolLM2-360M). NOT Ergo." if R.get("server_type") == "llamacpp" and a.stand_in else "")
+    if tl: d.quote(tl)
     if a.stand_in: d.quote("These are CPU stand-in numbers. They say nothing about Ergo speed, quality or cost.")
     d.p("Run %s to %s UTC by `%s`; commit `%s` on `%s`%s; runner v%s; model `%s`; node `%s`." % (det["start"], det["end"], det["ran_by"], det["git_commit"][:10], det["git_branch"],
         " (uncommitted changes)" if det["git_dirty"] else "", det["runner_version"], det["model"], det["node_type"] or "unknown"))
     d.box("Findings", R["findings"])
     counts = {}
-    for v in V.values(): counts[v["verdict"]] = counts.get(v["verdict"], 0) + 1
+    for v in V.values():
+        if v["verdict"] != "SKIPPED": counts[v["verdict"]] = counts.get(v["verdict"], 0) + 1
     d.h(2, "Summary")
-    d.p("Verdicts: %s. Rules and thresholds are in `bench/report-config.json`. The Ergo column is for the real Ergo run to fill." % ", ".join("%d %s" % (n_, k) for k, n_ in sorted(counts.items())))
+    d.p("Verdicts: %s. Rules and thresholds are in `bench/report-config.json`." % ", ".join("%d %s" % (n_, k) for k, n_ in sorted(counts.items())))
     rows = []
     for x in SCENARIOS:
-        n = x["n"]; v = V.get(n, dict(cell="SKIPPED"))
-        if n in why_not: res, note, status = "-", (x["why"] if why_not[n] == SKIP_EXP else ""), why_not[n]
-        elif not x["impl"]: res, note, status = "-", x["skip"], "skipped"
-        else:
-            res, note = stand_in_result(n, R); r_ = R[KEY[n]]; status = r_.get("status", "done") if isinstance(r_, dict) else "done"
-            if R["repeats"].get(n, 1) > 1: note += " Median run of %d." % R["repeats"][n]
-        rows.append(("S%d" % n, x["name"], x["tier"], v["cell"], status, res, "", note))
-    d.table(["#", "Scenario", "Tier", "Verdict", "Status", "Stand-in result", "Ergo result / target", "Notes"], rows)
+        n = x["n"]; v = V.get(n)
+        if n in why_not or not v or v["verdict"] == "SKIPPED": continue
+        res, note = stand_in_result(n, R); r_ = R[KEY[n]]; status = r_.get("status", "done") if isinstance(r_, dict) else "done"
+        if R["repeats"].get(n, 1) > 1: note += " Median run of %d." % R["repeats"][n]
+        rows.append(("S%d" % n, x["name"], x["tier"], v["cell"], status, res, note))
+    d.table(["#", "Scenario", "Tier", "Verdict", "Status", "Stand-in result" if a.stand_in else "Result", "Notes"], rows)
     d.h(2, "Charts")
     for slug, title, svg in charts: d.svg("scenarios-%s-%s.svg" % (ts, slug), title, svg)
     if not charts: d.p("No chart data.")
@@ -652,7 +657,7 @@ def build_doc(R, a, ts, charts, V, summary=False):
     d.h(2, "Cost view (stand-in)" if a.stand_in else "Cost view")
     d.p("Formula (contract.json): `node_hourly_usd / (tokens_per_sec * 3600) * 1e6`. Price used: **%s**" % cost["label"])
     d.table(["Throughput basis", "tokens/s", "Node $/h", "Cost per 1M tokens (USD)"], [(b[0], f1(b[1]), cost["hourly"] if cost["hourly"] is not None else "not set", ("$%.2f" % b[2]) if b[2] is not None else "n/a") for b in cost["rows"]])
-    d.p("%s For Ergo: set `prices.ergo.node_hourly_usd` in `bench/report-config.json` (reference: %s) and run with `--stand-in 0`." % ("**These dollar figures are for the stand-in and say nothing about Ergo.**" if a.stand_in else "", cost["ergo_reference"]))
+    if a.stand_in: d.p("**These dollar figures are for the stand-in and say nothing about Ergo.**")
     if summary:
         d.h(2, "Files")
         d.ul(["Full report: `scenarios-%s.md` and `scenarios-%s.html` (self-contained, open in a browser)" % (ts, ts), "Raw numbers: `scenarios-%s.json`" % ts,
@@ -662,7 +667,7 @@ def build_doc(R, a, ts, charts, V, summary=False):
     d.table(["Item", "Value"], [("Git commit / branch", "`%s` / `%s`%s" % (det["git_commit"], det["git_branch"], " (uncommitted changes)" if det["git_dirty"] else "")), ("Runner version", det["runner_version"]),
         ("Image", "`%s`" % det["image"] if det["image"] else "unknown"), ("Node type", det["node_type"] or "unknown"), ("Cluster / region", "%s / %s" % (det["cluster"], det["region"])),
         ("Namespace", det["namespace"]), ("Model id", "`%s`" % det["model"]), ("Server args", "`%s`" % det["server_args"] if det["server_args"] else "unknown"),
-        ("Server slots / context", "%s / %s tokens" % (R.get("n_slots") or "unknown", R.get("n_ctx") or "unknown")), ("Start / end (UTC)", "%s / %s" % (det["start"], det["end"])),
+        (("Server slots / context", "%s / %s tokens" % (R.get("n_slots") or "unknown", R.get("n_ctx") or "unknown")) if R.get("server_type") == "llamacpp" else ("Context", "%s tokens" % (R.get("n_ctx") or "unknown"))), ("Start / end (UTC)", "%s / %s" % (det["start"], det["end"])),
         ("Target endpoint", "`%s` (port-forward when run through `scripts/run-scenarios.sh`)" % det["endpoint"]), ("Run by", det["ran_by"]), ("Host", det["host_os"])])
     d.p("No credentials or account ids are recorded. Server args have any key or token value replaced.")
     d.h(2, "Verdict rules and results")
@@ -686,21 +691,20 @@ def build_doc(R, a, ts, charts, V, summary=False):
     ss = R["server_stats"]
     if not ss["available"]: d.p("Not available: %s" % ss["plain"])
     else:
-        d.p("Read from llama-server `/metrics` (needs `--metrics`) once a second during the sweep and the prefix-cache scenario.")
-        d.table(["Phase", "Samples", "Busy requests max", "Queued (deferred) max", "KV cache used max"], [(k_, v_["samples"], num_(v_["processing_max"], 0), num_(v_["deferred_max"], 0), "%.1f%%" % (v_["kv_ratio_max"] * 100)) for k_, v_ in ss["phases"].items() if v_])
-        keep = ("llamacpp:prompt_tokens_total", "llamacpp:tokens_predicted_total", "llamacpp:predicted_tokens_seconds", "llamacpp:prompt_tokens_seconds")
-        d.p("Slots: %s. Totals at the end of the run: %s." % (R.get("n_slots") or "unknown", ", ".join("%s %s" % (k_.replace("llamacpp:", ""), num_(v_, 2)) for k_, v_ in ss["final"].items() if k_ in keep)))
+        kind = R.get("server_type")
+        d.p("Read from %s `/metrics`%s once a second during the sweep and the prefix-cache scenario." % ({"vllm": "vLLM", "llamacpp": "llama-server"}.get(kind, "the server's"), " (needs `--metrics`)" if kind == "llamacpp" else ""))
+        d.table(["Phase", "Samples", "Busy requests max", "Queued (deferred) max", "KV cache used max"], [(k_, v_["samples"], "n/a" if v_["processing_max"] is None else num_(v_["processing_max"], 0), "n/a" if v_["deferred_max"] is None else num_(v_["deferred_max"], 0), "n/a" if v_["kv_ratio_max"] is None else "%.1f%%" % (v_["kv_ratio_max"] * 100)) for k_, v_ in ss["phases"].items() if v_])
+        keep = ("vllm:prompt_tokens_total", "vllm:generation_tokens_total", "vllm:prompt_tokens_cached_total") if kind == "vllm" else ("llamacpp:prompt_tokens_total", "llamacpp:tokens_predicted_total", "llamacpp:predicted_tokens_seconds", "llamacpp:prompt_tokens_seconds")
+        d.p("Slots: %s. Totals at the end of the run: %s." % (R.get("n_slots") or "unknown", ", ".join("%s %s" % (k_.split(":", 1)[1], num_(v_, 2)) for k_, v_ in ss["final"].items() if k_ in keep)))
         c_ = ss.get("cache")
-        if c_: d.p("Cache hits (derived, since this llama.cpp build exports no hit counter): the prefix-cache scenario sent %d prompt tokens and the server evaluated %d, so **%d tokens (%.0f%%) came from the cache**." % (c_["sent"], c_["evaluated"], c_["reused"], c_["reused_pct"]))
+        if c_ and c_["kind"] == "vllm":
+            if c_.get("rate") is None: d.p("Prefix-cache hit rate: prefix-cache counters not exposed by this server (`vllm:prefix_cache_hits_total`, `vllm:prefix_cache_queries_total`).")
+            else: d.p("Prefix-cache hit rate during the prefix-cache scenario (`vllm:prefix_cache_hits_total` / `vllm:prefix_cache_queries_total`, before and after): %d of %d queried tokens, **%.1f%%**." % (c_["hits"], c_["queries"], c_["rate"] * 100))
+        elif c_: d.p("Cache hits (derived, since this llama.cpp build exports no hit counter): the prefix-cache scenario sent %d prompt tokens and the server evaluated %d, so **%d tokens (%.0f%%) came from the cache**." % (c_["sent"], c_["evaluated"], c_["reused"], c_["reused_pct"]))
     s1, s2, s4, s5, s6, s7, s8, s18 = (R[k] for k in ("s1", "s2", "s4", "s5", "s6", "s7", "s8", "s18"))
-    d.h(2, "Cost tiers and what was skipped for cost")
+    d.h(2, "Cost tiers")
     d.p("Tiers judge a run on real Ergo (see --list). Expensive scenarios run only with `--include-expensive` or `--run`.")
-    d.table(["Tier", "Scenarios"], [(t, ", ".join("S%d" % x["n"] for x in SCENARIOS if x["tier"] == t)) for t in TIER_ORDER])
-    cut = [n for n in why_not if why_not[n] == SKIP_EXP]
-    if cut:
-        d.p("Skipped for cost (%d), all `%s`:" % (len(cut), SKIP_EXP))
-        d.table(["#", "Scenario", "Why expensive", "Cost driver"], [("S%d" % n, BY_N[n]["name"], BY_N[n]["why"], BY_N[n]["cost"]) for n in cut])
-    else: d.p("Nothing was skipped for cost.")
+    d.table(["Tier", "Scenarios"], [(t, ", ".join("S%d" % x["n"] for x in SCENARIOS if x["tier"] == t and x["n"] in sel)) for t in TIER_ORDER if any(x["tier"] == t and x["n"] in sel for x in SCENARIOS)])
     ran_exp = [n for n in sel if BY_N[n]["tier"] == "expensive"]
     if ran_exp: d.p("Expensive scenarios opted in: %s." % ", ".join("S%d" % n for n in ran_exp))
     d.h(2, "Method and config")
@@ -723,22 +727,22 @@ def build_doc(R, a, ts, charts, V, summary=False):
         rows.append(["Decode tokens/s per request"] + [f1(s2["decode_tok_s"][q]) for q in ("p50", "p90", "p99", "mean")])
         d.table(["Metric", "p50", "p90", "p99", "mean"], rows)
         d.ul(["Streams ok: %d/%d. Non-streaming: HTTP %s, usage %s, e2e %ss." % (s2["stream_ok"], s2["stream_n"], s2["nonstream"]["http"], s2["nonstream"]["usage"], f3(s2["nonstream"]["e2e"])),
-              "Decode rate counts content chunks; llama-server sends one token per chunk. Servers with speculative decoding may send several per chunk."])
+              "Decode rate counts content chunks. A server that sends several tokens per chunk (for example with speculative decoding) reads low."])
     if (4 in sel or 5 in sel) and s4:
         d.h(2, "4 and 5. Tool calls")
         d.ul(["Single tool call: %s. %s" % (s4["status"], s4.get("note", "%d/%d valid" % (s4.get("valid", 0), s4.get("n", 0)))), "Streaming tool call: %s. %s" % (s5["status"], s5.get("note", ""))])
     if 6 in sel and s6:
         d.h(2, "6. Concurrency sweep")
-        d.p("Method: fixed prompt set of %d short prompts, max_tokens %d, at least %d requests per level, closed loop (each worker sends the next request when its last one ends)." % (len(PROMPTS), a.sweep_max_tokens, a.min_requests))
+        d.p("Method: fixed prompt set of %d short prompts, max_tokens %d, at least %d requests per level and %d per stream, closed loop (each worker sends the next request when its last one ends)." % (len(PROMPTS), a.sweep_max_tokens, a.min_requests, a.requests_per_stream))
         rows = []
         for x in s6:
             t = x["cpu_mem"]; sv = x.get("server")
             rows.append((x["conc"], "%d/%d" % (x["ok"], x["fail"]), f1(x["agg_tok_s"]), f1(x["req_s"]), f1(x["per_req_tok_s"]), lat(x["ttft"]),
                          "%s / %s" % (f1(x["itl"]["p50"] * 1000) if x["itl"]["n"] else "n/a", f1(x["itl"]["p99"] * 1000) if x["itl"]["n"] else "n/a"), lat(x["e2e"]),
                          "%s / %s" % (t["cpu_m_max"], t["mem_mi_max"]) if t else "n/a", ("%d busy / %d queued" % (sv["processing_max"], sv["deferred_max"])) if sv else "n/a"))
-        d.table(["Conc", "Reqs ok/fail", "Agg tok/s", "Req/s", "Per-req tok/s", "TTFT p50/p90/p99 (s)", "ITL p50/p99 (ms)", "E2E p50/p90/p99 (s)", "Pod CPU max (m) / mem max (Mi)", "Server max busy / queued"], rows)
-        d.ul(["Server slots: %s. With one slot, extra streams wait in the server queue, so TTFT grows with concurrency while aggregate tok/s stays flat." % (R.get("n_slots") or "unknown"),
-              "Pod CPU/mem come from `kubectl top` (metrics-server, about 15 s resolution), so short runs may have few samples."])
+        d.table(["Conc", "Reqs ok/fail", "Agg tok/s", "Req/s", "Per-req tok/s", "TTFT p50/p90/p95/p99 (s)", "ITL p50/p99 (ms)", "E2E p50/p90/p95/p99 (s)", "Pod CPU max (m) / mem max (Mi)", "Server max busy / queued"], rows)
+        d.ul((["Server slots: %s. With one slot, extra streams wait in the server queue, so TTFT grows with concurrency while aggregate tok/s stays flat." % (R.get("n_slots") or "unknown")] if R.get("server_type") == "llamacpp" else [])
+             + ["Pod CPU/mem come from `kubectl top` (metrics-server, about 15 s resolution), so short runs may have few samples."])
     if 7 in sel and s7:
         d.h(2, "7. Context ladder")
         d.p("Method: one user message of filler text sized to the target token count (unique prefix each request so no cache hit), max_tokens %d, %d repeats." % (a.ladder_max_tokens, a.ladder_reps))
@@ -746,26 +750,25 @@ def build_doc(R, a, ts, charts, V, summary=False):
         for x in s7:
             if x["status"] == "done": rows.append((x["target"], x["prompt_tokens"], "%d/%d" % (x["ok"], x["fail"]), f3(x["ttft_p50"]), x["ttft_all"], rl.plain(x["err"]) if x["err"] else ""))
             elif x["status"] == "skipped": rows.append((x["target"], "-", "-", "-", "-", x["note"]))
-            else: rows.append(("%s (overflow probe, 1.2x context)" % x["target"], "-", "HTTP %s" % x["http"], "-", "-", rl.plain(x["err"]) if x["err"] else "stream ok=%s: the server accepted a prompt longer than its context (llama-server shifts/truncates it)" % x["ok"]))
+            else: rows.append(("%s (overflow probe, 1.2x context)" % x["target"], "-", "HTTP %s" % x["http"], "-", "-", rl.plain(x["err"]) if x["err"] else "stream ok=%s: the server accepted a prompt longer than its context" % x["ok"]))
         d.table(["Target tokens", "Actual prompt tokens", "OK/fail", "TTFT p50 (s)", "TTFT runs (s)", "Notes"], rows)
         d.p("TTFT here is almost all prompt processing, so it grows about linearly with prompt length on CPU. Retrieval accuracy at length is checked in S18 (needle in a haystack).")
     if 8 in sel and s8:
         d.h(2, "8. Prefix cache and multi-turn")
-        d.p("Method: a growing chat with a long system prompt. Each warm turn re-sends the full history. Each cold turn is the same length with a different first message. Warm turns run first so the single slot's cache holds this conversation.")
-        d.table(["Turn", "Prompt tokens", "Warm TTFT (s)", "Cold TTFT (s)", "cache_n", "prompt_n evaluated"], [(x["turn"], x["prompt_tokens"], f3(x["ttft_warm"]), f3(x["ttft_cold"]), "n/a" if x["cache_n"] is None else x["cache_n"], x["prompt_n"]) for x in s8])
-        d.p("`cache_n` is the number of prompt tokens llama-server reused from its cache. `n/a` means the server did not report it; `prompt_n evaluated` below the prompt size shows the reuse.")
+        x0 = s8[0]
+        d.p("Method: %d independent chats, each with a shared prefix of about %d tokens%s. Each warm turn re-sends the full history. Each cold turn is the same length with a different first line. Warm turns run first so the cache holds this conversation. Values are the median over %d repeats, with the min to max spread in brackets."
+            % (x0["reps"], x0["prefix_tokens"], " (capped at the server context size, below the %d requested)" % a.prefix_tokens if x0["prefix_capped"] else "", x0["reps"]))
+        llama_t = R.get("server_type") == "llamacpp" and any(x["cache_n"] is not None for x in s8)
+        fr = lambda m, lo, hi: "%s (%s to %s)" % (f3(m), f3(lo), f3(hi))
+        sep = lambda x: "n/a" if None in (x["warm_max"], x["cold_min"]) else ("yes" if x["warm_max"] < x["cold_min"] else "no")
+        d.table(["Turn", "Prompt tokens", "Warm TTFT (s)", "Cold TTFT (s)", "Ranges apart?"] + (["cache_n", "prompt_n evaluated"] if llama_t else []),
+                [(x["turn"], x["prompt_tokens"], fr(x["ttft_warm"], x["warm_min"], x["warm_max"]), fr(x["ttft_cold"], x["cold_min"], x["cold_max"]), sep(x)) + ((x["cache_n"], x["prompt_n"]) if llama_t else ()) for x in s8])
+        d.p("A warm-versus-cold difference smaller than the min-max spread is not evidence of a cache effect. \"Ranges apart?\" is yes only when the slowest warm run is faster than the fastest cold run.")
+        if llama_t: d.p("`cache_n` is the number of prompt tokens llama-server reused from its cache; `prompt_n evaluated` below the prompt size shows the reuse.")
     if 18 in sel and s18:
         d.h(2, "18. Accuracy spot checks")
-        d.p("Small, fast checks. A check is skipped, with a reason, when the server lacks the feature. These use a 360M stand-in, so failures here say little about Ergo.")
+        d.p("Small, fast checks. A check is skipped, with a reason, when the server lacks the feature." + (" These use a 360M stand-in, so failures here say little about Ergo." if R.get("server_type") == "llamacpp" else ""))
         d.table(["Check", "Result", "What happened"], [(c["name"], c["status"].upper(), c["detail"]) for c in s18["checks"]])
-    d.h(2, "Skipped scenarios")
-    rows = []
-    for x in SCENARIOS:
-        n = x["n"]
-        if n in why_not: rows.append((n, x["name"], x["tier"], why_not[n], (x["why"] + " Cost driver: " + x["cost"] + ".") if why_not[n] == SKIP_EXP else ""))
-        elif not x["impl"]: rows.append((n, x["name"], x["tier"], "skipped", x["skip"]))
-        elif isinstance(R[KEY[n]], dict) and R[KEY[n]].get("status") == "skipped": rows.append((n, x["name"], x["tier"], "skipped", R[KEY[n]].get("note", "")))
-    d.table(["#", "Scenario", "Tier", "Status", "Reason"], rows)
     d.h(2, "Raw detail")
     if not R["raw_details"]: d.p("No raw errors in this run.")
     for lbl, pl, rw in R["raw_details"]: d.details("%s: %s" % (lbl, pl), rw)
@@ -790,21 +793,24 @@ def main():
     p.add_argument("--ladder-reps", type=int, default=int(env("LADDER_REPS", "3")))
     p.add_argument("--chat-runs", type=int, default=int(env("CHAT_RUNS", "10")))
     p.add_argument("--min-requests", type=int, default=int(env("MIN_REQUESTS", "16")), help="minimum requests per concurrency level")
+    p.add_argument("--requests-per-stream", type=int, default=int(env("REQUESTS_PER_STREAM", "2")), help="S6: requests per level = max(--min-requests, this x streams); the sweep plan uses 4")
     p.add_argument("--turns", type=int, default=int(env("TURNS", "6")))
+    p.add_argument("--prefix-tokens", type=int, default=int(env("PREFIX_TOKENS", "8000")), help="S8: shared prefix length in tokens; capped below the server context size [PREFIX_TOKENS]")
+    p.add_argument("--prefix-reps", type=int, default=int(env("PREFIX_REPS", "3")), help="S8: independent chats per point, for the median and spread [PREFIX_REPS]")
     p.add_argument("--repeats", type=int, default=int(env("REPEATS", "0")), help="repeat every scenario N times (not S1) and show min/median/max; 0 = default: 3 for cheap scenarios, 1 for the rest [REPEATS]")
     p.add_argument("--namespace", default=env("NAMESPACE", ""), help="k8s namespace for pod events and kubectl top; empty disables [NAMESPACE]")
-    p.add_argument("--pod-selector", default=env("POD_SELECTOR", "app=ergo-llm"))
+    p.add_argument("--pod-selector", default=env("POD_SELECTOR", "app=%s-llm" % env("RELEASE", "ergo")))
     p.add_argument("--server-container", default=env("SERVER_CONTAINER", "server"))
     p.add_argument("--health-path", default=env("HEALTH_PATH", "/health"))
     p.add_argument("--top-interval", type=float, default=float(env("TOP_INTERVAL", "4")))
-    p.add_argument("--target-label", default=env("TARGET_LABEL", "CPU stand-in (llama.cpp, SmolLM2-360M). NOT Ergo."))
+    p.add_argument("--target-label", default=env("TARGET_LABEL", ""))
     p.add_argument("--stand-in", type=int, default=int(env("STAND_IN", "1")), help="1 = print the stand-in warning and use the stand-in price; 0 for real Ergo [STAND_IN]")
     p.add_argument("--node-hourly-usd", type=float, default=(float(env("NODE_HOURLY_USD", "")) if env("NODE_HOURLY_USD", "") else None), help="node price per hour for the cost view; overrides the config file [NODE_HOURLY_USD]")
     p.add_argument("--config", default=env("REPORT_CONFIG", os.path.join(os.path.dirname(os.path.abspath(__file__)), "report-config.json")), help="verdict rules and prices")
     p.add_argument("--compare", nargs=2, metavar=("OLD.json", "NEW.json"), help="write a delta table (absolute and %%) for two result files, then exit")
     p.add_argument("--list", action="store_true", help="print all scenarios with cost tier and cost driver, then exit")
     p.add_argument("--include-expensive", action="store_true", default=env("INCLUDE_EXPENSIVE", "") == "1", help="also run scenarios tiered expensive [INCLUDE_EXPENSIVE=1]")
-    p.add_argument("--run", default=env("RUN", ""), help="run only these scenarios, e.g. S7,S11 (naming an expensive one opts in) [RUN]")
+    p.add_argument("--run", default=env("RUN", ""), help="run only these scenarios, e.g. S7,S8 (naming an expensive one opts in) [RUN]")
     p.add_argument("--yes", action="store_true", help="skip the confirm for expensive scenarios on a non stand-in target")
     p.add_argument("--out-dir", default=env("OUT_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reports")))
     a = p.parse_args()
@@ -816,7 +822,7 @@ def main():
         open(out, "w", encoding="utf-8").write(rl.to_md(rl.compare_md(old, new, os.path.basename(a.compare[0]), os.path.basename(a.compare[1])))); print("compare:", os.path.abspath(out)); return
     cfg = json.load(open(a.config, encoding="utf-8"))
     sel, why_not = plan(a)
-    exp = [n for n in sel if BY_N[n]["tier"] == "expensive" and BY_N[n]["impl"]]
+    exp = [n for n in sel if BY_N[n]["tier"] == "expensive"]
     if exp: confirm_expensive(a, exp)
     start = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -829,7 +835,7 @@ def main():
     for k in KEY.values(): R[k] = None
     R["runs"], R["repeats"] = {}, {}
     R["n_slots"] = R["n_ctx"] = None
-    reps = lambda n: 1 if n == 1 else (a.repeats or (3 if BY_N[n]["tier"] == "cheap" else 1))
+    reps = lambda n: 1 if n in (1, 8) else (a.repeats or (3 if BY_N[n]["tier"] == "cheap" else 1))
     def go(n, fn):
         runs = []
         for i in range(reps(n)):
@@ -844,10 +850,11 @@ def main():
         pj = json.loads(d); R["n_ctx"] = R["n_ctx"] or pj["default_generation_settings"]["n_ctx"]; R["n_slots"] = R["n_slots"] or pj.get("total_slots")
     except Exception as e: print("warn: /props not parsed:", repr(e), file=sys.stderr)
     m0 = scrape(c)
-    R["server_stats"] = dict(available=m0 is not None, plain="The server was not started with `--metrics` (the Helm chart sets it).", phases={}, initial=m0 or {}, final={})
+    R["server_type"] = server_kind(m0, props_ok=s == 200 and "default_generation_settings" in d.decode("utf8", "replace"))
+    R["server_stats"] = dict(available=m0 is not None, plain="The server's `/metrics` endpoint could not be read.", phases={}, initial=m0 or {}, final={})
     if m0 is None:
         s, d = c.get("/metrics"); R["metrics_raw"] = "HTTP %s: %s" % (s, d[:200].decode("utf8", "replace"))
-    sampler = TopSampler(a); sampler.start()
+    sampler = TopSampler(a); sampler.kind = R["server_type"]; sampler.start()
     if 2 in sel: store("s2", go(2, lambda: s2_chat(c, a)))
     if 4 in sel or 5 in sel:
         pairs = go(4, lambda: s45_tools(c, a)); R["repeats"][5] = R["repeats"][4]; store("s4", [x[0] for x in pairs]); store("s5", [x[1] for x in pairs])
@@ -856,10 +863,16 @@ def main():
     tally = dict(sent=0)
     if 8 in sel:
         mb = scrape(c); sampler.mark("s8-cache")
-        store("s8", go(8, lambda: s8_prefix(c, a, tally))); sampler.mark(None); ma = scrape(c)
-        if mb and ma:
-            ev = ma.get("llamacpp:prompt_tokens_total", 0) - mb.get("llamacpp:prompt_tokens_total", 0)
-            R["server_stats"]["cache"] = dict(sent=tally["sent"], evaluated=int(ev), reused=int(tally["sent"] - ev), reused_pct=(tally["sent"] - ev) / tally["sent"] * 100 if tally["sent"] else 0)
+        store("s8", go(8, lambda: s8_prefix(c, a, tally, R["n_ctx"]))); sampler.mark(None); ma = scrape(c)
+        if R["server_type"] == "vllm":
+            hk, qk = "vllm:prefix_cache_hits_total", "vllm:prefix_cache_queries_total"
+            if mb and ma and hk in mb and qk in mb and hk in ma and qk in ma:
+                h, q = ma[hk] - mb[hk], ma[qk] - mb[qk]
+                R["server_stats"]["cache"] = dict(kind="vllm", hits=int(h), queries=int(q), rate=(h / q if q > 0 else None))
+            else: R["server_stats"]["cache"] = dict(kind="vllm", rate=None)
+        elif R["server_type"] == "llamacpp" and mb and ma and tally["sent"] and any(x["cache_n"] is not None for x in R["s8"]) and "llamacpp:prompt_tokens_total" in mb and "llamacpp:prompt_tokens_total" in ma:
+            ev = ma["llamacpp:prompt_tokens_total"] - mb["llamacpp:prompt_tokens_total"]
+            R["server_stats"]["cache"] = dict(kind="llamacpp", sent=tally["sent"], evaluated=int(ev), reused=int(tally["sent"] - ev), reused_pct=(tally["sent"] - ev) / tally["sent"] * 100)
     if 18 in sel: store("s18", go(18, lambda: s18_accuracy(c, a, R["n_ctx"])))
     sampler.stop = True; sampler._wake.set()
     mf = scrape(c)
@@ -869,7 +882,7 @@ def main():
     R["status_by_n"] = {}
     for x in SCENARIOS:
         n = x["n"]
-        if n in why_not or not x["impl"]: R["status_by_n"][n] = dict(status="skipped")
+        if n in why_not: R["status_by_n"][n] = dict(status="skipped")
         else:
             r = R[KEY[n]]; R["status_by_n"][n] = dict(status=r.get("status", "done") if isinstance(r, dict) else "done")
     V = rl.evaluate(cfg, KEY, R)

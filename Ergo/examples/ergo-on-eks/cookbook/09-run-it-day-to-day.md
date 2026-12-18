@@ -38,10 +38,11 @@ helm -n ergo-demo history ergo-gpu                                           # e
    ```
 
 Helm replaces the pod. The weights stay on the node's disk, so the new pod only re-checks the files before vLLM starts again: about 2 minutes
-20 seconds from new pod to Ready. Requests fail while the pod restarts; there is one replica.
+About 2 min 17 s (137 s) from vLLM start to Ready, plus the weights re-check by the init container, which we did not time. Requests fail while the pod restarts; there is one replica.
 
 Before you restart with a flag you have not used: read what the pull request that added Ergo to vLLM
-([#71117](https://github.com/vllm-project/vllm/pull/71117)) tested. It lists the flags Ergo needs.
+([#71117](https://github.com/vllm-project/vllm/pull/71117)) tested. The Ergo recipe pull request
+([#71113](https://github.com/vllm-project/vllm/pull/71113)) lists the serve flags.
 
 ## Known failures and their fixes
 
@@ -54,7 +55,7 @@ Before you restart with a flag you have not used: read what the pull request tha
 | After a crash, the new pod is `Pending` and the node offers 6 GPUs | the crash raised an NVIDIA error (Xid 94) and the device plugin marked two healthy GPUs unhealthy | `kubectl -n kube-system delete pod -l name=nvidia-device-plugin-ds`; all 8 return within a minute |
 | The GPU node shows 0 GPUs from the start | the device plugin does not tolerate the node's taint | `scripts/gpu-nodegroup.sh create` patches this; run it again |
 | Every restart takes 30 minutes | the weights are in pod scratch space and are copied again | keep `weights.hostPath` in the values file |
-| Nobody notices that vLLM is not Ready | the start is automated and nothing alerts | run `scripts/gpu-day.sh --only wait`, or add a Prometheus alert rule |
+| Nobody notices that vLLM is not Ready | the start is automated and nothing alerts | run `scripts/gpu-day.sh --only wait`. Chapter 4's Prometheus has the rule `VllmNotReady` (GPU node up, vLLM silent for 60 minutes); it shows as firing in Prometheus and Grafana, and pages nobody unless you add Alertmanager. Not yet tested on a real failure |
 | Replies are empty or cut off | `max_tokens` too small for a model that thinks first | 1,024 or more |
 | HTTP 400 "custom tools with a grammar format are not supported" | a client sent a grammar-format tool, as Codex's `apply_patch` does | switch that tool off in the client |
 | The port-forward stops answering | port-forwards drop | start it again |

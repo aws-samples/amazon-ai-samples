@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-# Ergo (MXFP4, 626 GB) on CUDA vLLM, one 8-GPU node (p5en.48xlarge 8x H200, or p6-b200.48xlarge 8x B200).
+# Ergo (MXFP4, 626 GB) on CUDA vLLM, one 8-GPU node. Run only on p6-b200.48xlarge (8x B200); p5en.48xlarge (8x H200) has not been tried.
+# Other settings were not tuned. They are what ran. --max-num-seqs was swept (16 to 256): see docs/max-num-seqs-sweep-plan.md and sample-reports/max-num-seqs-sweep-report.html.
 # Use as the ONLY values file for a second release next to the CPU stand-in, so the stand-in keeps running:
 #   helm upgrade --install ergo-gpu serving/chart -f serving/chart/values-ergo-vllm.yaml -n ergo-demo \
 #     --set weights.s3.uri=s3://<your-weights-bucket>/ergo-mxfp4/
@@ -8,7 +9,7 @@
 modelName: ergo
 image:
   repository: vllm/vllm-openai
-  # Ergo support is in vLLM main (PR #71117, 2026-12-04) but not in a tagged release yet, so this pins one nightly.
+  # Ergo support is in vLLM main (PR #71117) but not in a tagged release yet, so this pins one nightly.
   # Checked in this build: ErgoForCausalLM, tool parser "ergo", reasoning parser "ergo", CUDA 13.2.1,
   # TORCH_CUDA_ARCH_LIST "7.5 8.0 8.6 8.9 9.0 10.0 12.0" (9.0 = H200, 10.0 = B200). Needs NVIDIA driver >= 580.
   tag: "nightly-899943466f2da961fc8b31da38a951547966b749"
@@ -42,7 +43,7 @@ args:
                                     # and CUDA graphs take 7.1 GiB per GPU instead of 3.8. Without expert parallel it crashes
                                     # (illegal memory access, TMA descriptor init). 'triton' and DeepGEMM FP4 reject
                                     # Ergo's relu2_no_mul experts.
-# On p6-b200 (2026-12-12) this nightly's SYMM_MEM / FlashInfer all-reduce crashed CUDA graph capture with
+# On p6-b200 this nightly's SYMM_MEM / FlashInfer all-reduce crashed CUDA graph capture with
 # "illegal memory access" after warning that FABRIC handles failed and multi-stream symm_mem would deadlock.
 # Plain NCCL all-reduce avoids it and keeps CUDA graphs. If it still crashes, add --enforce-eager.
 env:
@@ -51,6 +52,11 @@ env:
   - { name: OTEL_SERVICE_NAME, value: ergo-vllm }
   - { name: OTEL_EXPORTER_OTLP_TRACES_PROTOCOL, value: grpc }
   - { name: OTEL_EXPORTER_OTLP_TRACES_INSECURE, value: "true" }   # in-cluster hop to the collector, plain gRPC
+vllm:
+  # --max-num-seqs, added to args by the template (the LAST argument in the rendered list). Change it with --set vllm.maxNumSeqs=N.
+  # 32 is enough for about 12 parallel coding agents. For 64 or more parallel streams, 128 gave about 1.5x the tokens/s at 64 streams (1,460 vs 992) and 2x at 128 streams (2,053 vs 1,004), at a lower p95 TTFT
+  # in the sweep run (one run per value). Details: sample-reports/max-num-seqs-sweep-report.html.
+  maxNumSeqs: 32
 containerPort: 8080
 healthPath: /health
 progressDeadlineSeconds: 5400           # weights copy (about 17 min) + load into 8 GPUs; the 600 s default would mark a healthy start as failed

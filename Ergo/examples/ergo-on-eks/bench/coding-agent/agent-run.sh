@@ -40,6 +40,8 @@ timeout --signal=TERM --kill-after=30 "${S12_AGENT_TIMEOUT:-1800}" \
   < /task/prompt.txt > /tmp/s12out/agent.jsonl 2> /tmp/s12out/agent.stderr
 AGENT_RC=$?
 echo ">>>>> S12 agent_exit: $AGENT_RC"
+# Codex prints usage only when a turn completes; keep the last token count from its own session log for turns cut off (time limit, failure).
+grep -h '"token_count"' "$CODEX_HOME"/sessions/*/*/*/*.jsonl 2>/dev/null | tail -1 > /tmp/s12out/tokens.json || true
 echo ">>>>> S12 phase: patch $(date -u +%s)"
 git add -A >/dev/null 2>&1
 git -c core.fileMode=false diff --cached "$BASE" > /tmp/s12out/model.patch
@@ -56,7 +58,7 @@ echo ">>>>> S12 EVAL LOG END"
 fi
 echo ">>>>> S12 phase: done $(date -u +%s)"
 # Agent transcript and patch, gzip + base64, one line each, for the driver to store.
-for f in agent.jsonl agent.stderr model.patch; do
+for f in agent.jsonl agent.stderr model.patch tokens.json; do
   echo ">>>>> S12 FILE $f $(gzip -c /tmp/s12out/$f | base64 -w0)"
 done
 echo ">>>>> S12 END"
