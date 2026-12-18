@@ -101,6 +101,19 @@ def score(prediction: str, reference: str) -> dict:
     return {"strict": int(strict), "lenient": int(lenient), "category": category}
 
 
+def summarize(scores: list[dict]) -> dict:
+    """Count a list of scores. The two `_pct` values are percentages."""
+    n = len(scores)
+    strict, lenient = sum(s["strict"] for s in scores), sum(s["lenient"] for s in scores)
+    return {
+        "rows": n,
+        "strict_correct": strict,
+        "strict_pct": round(100 * strict / n, 1) if n else 0.0,
+        "lenient_correct": lenient,
+        "lenient_pct": round(100 * lenient / n, 1) if n else 0.0,
+    }
+
+
 def load(folder: Path) -> dict[str, dict]:
     """The answered rows of one run, by row ID, each with its score."""
     rows = {}

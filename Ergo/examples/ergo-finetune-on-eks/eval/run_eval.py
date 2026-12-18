@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-"""Ask a model for the intent label of each row of an evaluation file, and score the answers.
+"""Ask a model for the answer to each row of an evaluation file, and score the answers.
+
+By default an answer is an intent label (--task labels). For the function-calling use case, pass
+--task function-calling: an answer is then a JSON list of tool calls, scored by score_function_calling.py.
 
 Works with any OpenAI-compatible Chat Completions endpoint, so the same script scores Ergo on Amazon Bedrock and
 Ergo served from your own cluster:
@@ -31,6 +34,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import score_function_calling  # noqa: E402
 from score import labels_in_prompt, normalize, score, summarize  # noqa: E402
 
 
@@ -78,8 +82,12 @@ def ask(client, args, row: dict) -> dict:
             return {"id": row["id"], "error": f"{type(err).__name__} {err.status_code}: {str(err)[:200]}"}
     choice = response.choices[0]
     prediction = choice.message.content or ""
-    labels = labels_in_prompt(messages)
     usage = response.usage
+    if args.task == "function-calling":
+        scored = score_function_calling.score(prediction, reference)
+    else:
+        labels = labels_in_prompt(messages)
+        scored = {"valid_label": normalize(prediction) in labels if labels else None, **score(prediction, reference)}
     return {
         "id": row["id"],
         "data_source": row.get("data_source"),
@@ -89,8 +97,7 @@ def ask(client, args, row: dict) -> dict:
         "input_tokens": usage.prompt_tokens if usage else 0,
         "output_tokens": usage.completion_tokens if usage else 0,
         "seconds": round(time.perf_counter() - started, 2),
-        "valid_label": normalize(prediction) in labels if labels else None,
-        **score(prediction, reference),
+        **scored,
     }
 
 
@@ -103,6 +110,8 @@ def main() -> None:
     parser.add_argument("--aws-profile", help="AWS CLI profile for a short-term Amazon Bedrock key")
     parser.add_argument("--aws-region", default="us-west-2")
     parser.add_argument("--api-key-env", help="environment variable that holds the API key")
+    parser.add_argument("--task", choices=["labels", "function-calling"], default="labels",
+                        help="how an answer is scored: an intent label (default) or a JSON list of tool calls")
     parser.add_argument("--limit", type=int, help="score only the first N rows")
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--max-tokens", type=int, default=8192, help="output limit; Ergo's thinking counts toward it")
@@ -162,15 +171,23 @@ def main() -> None:
                 print(f"  {n}/{len(todo)} done, estimated cost so far ${cost:.2f}")
 
     answered = [done[row["id"]] for row in rows if row["id"] in done]
+    if args.task == "function-calling":
+        # score again from the saved answers, so that a rerun over an existing --out is scored by this task's rule
+        answered = [{**r, **score_function_calling.score(r["prediction"], r["reference"])} for r in answered]
+        summarize_rows, extra_counts = score_function_calling.summarize, {}
+    else:
+        summarize_rows = summarize
+        extra_counts = {"not_a_label": sum(1 for r in answered if r.get("valid_label") is False)}
     summary = {
         "model": args.model,
         "base_url": args.base_url,
         "data": args.data.name,
         "reasoning_effort": "" if args.no_thinking else args.reasoning_effort,
         "thinking": not args.no_thinking,
-        **summarize(answered),
+        "task": args.task,
+        **summarize_rows(answered),
         "rows_requested": len(rows),
-        "not_a_label": sum(1 for r in answered if r.get("valid_label") is False),
+        **extra_counts,
         "errors": len(errors),
         "cut_off_by_output_limit": sum(1 for r in answered if r["finish_reason"] == "length"),
         "input_tokens": sum(r["input_tokens"] for r in answered),
@@ -179,7 +196,7 @@ def main() -> None:
         "by_data_source": {},
     }
     for source in sorted({r["data_source"] for r in answered if r.get("data_source")}):
-        summary["by_data_source"][source] = summarize([r for r in answered if r["data_source"] == source])
+        summary["by_data_source"][source] = summarize_rows([r for r in answered if r["data_source"] == source])
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in summary.items() if k != "by_data_source"}, indent=2))
     if errors:

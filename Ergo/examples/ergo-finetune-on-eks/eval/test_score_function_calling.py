@@ -4,7 +4,7 @@
 
 import json
 
-from score_function_calling import paired, parse_calls, score
+from score_function_calling import paired, parse_calls, score, summarize
 
 REFERENCE = json.dumps([
     {"name": "get_weather", "arguments": {"city": "Paris", "days": 3}},
@@ -69,3 +69,12 @@ def test_paired_counts_fixed_and_broken():
     before = [{"strict": 0}, {"strict": 1}, {"strict": 0}, {"strict": 1}]
     after = [{"strict": 1}, {"strict": 0}, {"strict": 1}, {"strict": 1}]
     assert paired(before, after, "strict") == "strict: fixed 2, broken 1, z = 0.6"
+
+
+def test_summarize_counts_both_scores():
+    scores = [{"strict": 1, "lenient": 1}, {"strict": 0, "lenient": 1}, {"strict": 0, "lenient": 0}, {"strict": 1, "lenient": 1}]
+    assert summarize(scores) == {"rows": 4, "strict_correct": 2, "strict_pct": 50.0, "lenient_correct": 3, "lenient_pct": 75.0}
+
+
+def test_summarize_of_nothing():
+    assert summarize([])["strict_pct"] == 0.0

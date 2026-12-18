@@ -33,6 +33,10 @@ trained to write that label. The result is a 280 MB adapter in Amazon S3. The or
 | Checkpoint and validation | every 300 steps | `TRAIN_CHECKPOINT_EVERY` |
 | Run name | `banking77` | `TRAIN_RUN`; it names the checkpoint folder |
 
+The recipe file is named after Banking77, but nothing in it depends on the task: the data files, the number of
+steps and the run name are passed in when the job starts. The
+[second use case](second-use-case-function-calling.md) uses the same file.
+
 To change one for a run, set it in the shell first, for example `export TRAIN_STEPS=600` for a run of 74 minutes.
 [Chapter 9](09-merge-serve-and-compare.md) shows the score after one, two and three passes.
 

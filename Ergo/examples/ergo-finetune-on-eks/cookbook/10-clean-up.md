@@ -1,6 +1,6 @@
 # 10. Clean up
 
-previous: [9. Merge, serve and compare](09-merge-serve-and-compare.md)
+previous: [9. Merge, serve and compare](09-merge-serve-and-compare.md) · optional, before this chapter: [A second use case: function calling](second-use-case-function-calling.md)
 
 This chapter saves what you want to keep, releases the GPU node, and deletes what this sample created. The cluster,
 the weights bucket and the GPU node group belong to the inference sample; its
@@ -21,6 +21,7 @@ Amazon EKS sets the GPU node group to 0 nodes 40 minutes before the block ends, 
 | Item | Where it is | Survives the node? |
 |---|---|---|
 | The adapter and the training checkpoints | `s3://<bucket>/ergo-finetune/checkpoints/banking77/` | yes |
+| The same for the [second use case](second-use-case-function-calling.md), if you ran it | `s3://<bucket>/ergo-finetune/checkpoints/xlam/` | yes |
 | The scores and answers | `runs/` on your machine | yes |
 | The merged weights, 626 GB | the node's disk | no. Rebuild them from the adapter with `finetune.sh merge` |
 

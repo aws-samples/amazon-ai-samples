@@ -8,6 +8,16 @@ scoring rule. The training job, the merge job and vLLM are used as they are.
 
 Do this page after chapter 9 and before chapter 10, while the GPU node is still up.
 
+**If you only want this example,** you do not need the Banking77 run. Do
+[chapter 1](01-before-you-start.md) (tools and variables), step 1 of
+[chapter 2](02-choose-the-use-case-and-prepare-the-data.md) (Python),
+[chapter 4](04-build-the-training-image.md) (the training image),
+[chapter 5](05-prepare-the-cluster-and-the-jobs.md) (the cluster) and
+[chapter 6](06-reserve-the-gpu-node-and-warm-up.md) (the node and the warm-up), then follow this page. Skip
+chapters 3, 7, 8 and 9; this page repeats the commands it needs from them. In step 4, leave out
+`MERGE_REPLACE=true`, because there is no earlier merged copy to replace. This cookbook's run did the Banking77
+chapters first, so this shorter route was not run end to end.
+
 ## Time and cost
 
 - About 3 hours 15 minutes of GPU time: 8 minutes to score the original model twice, 2 hours 30 minutes to train
@@ -36,12 +46,15 @@ pipeline. Each row has:
 | `tools` | the tools the model may call, as JSON: each has a name, a description and its parameters |
 | `answers` | the correct calls, as JSON, for example `[{"name": "is_power_of_two", "arguments": {"num": 2097152}}, {"name": "is_power_of_two", "arguments": {"num": 2097153}}]` |
 
+The files, the run name and the folder in S3 on this page are called `xlam`, after the dataset.
+
 The dataset is gated: sign in to Hugging Face and accept its terms on the dataset's page before you download it.
 Review the license and the dataset card before you use it.
 
 ## Before you start
 
-- [Chapter 9](09-merge-serve-and-compare.md) is done, and the GPU node has at least 3 hours 30 minutes left.
+- [Chapter 9](09-merge-serve-and-compare.md) is done, or chapter 6 if you took the shorter route above. The GPU node
+  has at least 3 hours 30 minutes left.
 - The virtual environment from chapter 2 is active.
 - In a new terminal, set `A`, `AWS_REGION` and `ERGO_WEIGHTS_BUCKET` again, and run
   `export KUBECONFIG=$PWD/../ergo-on-eks/.kubeconfig` so that `kubectl` talks to this cluster.
@@ -82,16 +95,32 @@ Score the 1,000 test requests with thinking on, then with thinking off:
 
 ```bash
 python eval/run_eval.py --data data/prepared/xlam_test.jsonl --out runs/xlam-original \
-  --base-url http://127.0.0.1:8080/v1 --model ergo --concurrency 48 --price-in 0 --price-out 0 \
-  --timeout 3300 --max-attempts 1
+  --task function-calling --base-url http://127.0.0.1:8080/v1 --model ergo --concurrency 48 \
+  --price-in 0 --price-out 0 --timeout 3300 --max-attempts 1
 python eval/run_eval.py --data data/prepared/xlam_test.jsonl --out runs/xlam-original-no-thinking \
-  --base-url http://127.0.0.1:8080/v1 --model ergo --concurrency 48 --price-in 0 --price-out 0 \
-  --no-thinking --max-tokens 2048
+  --task function-calling --base-url http://127.0.0.1:8080/v1 --model ergo --concurrency 48 \
+  --price-in 0 --price-out 0 --no-thinking --max-tokens 2048
 ```
 
-The first run took 6 minutes and the second under 2. Check that each ends with `"errors": 0`, and ignore the
-`correct` and `exact_pct` lines that `run_eval.py` prints: they compare the answer's text with the correct text,
-which is the rule for labels. For tool calls, use the scorer for this task:
+`--task function-calling` makes `run_eval.py` score an answer as a list of tool calls instead of as a label. The
+first run took 6 minutes and the second under 2.
+
+**Example output** of the first run, last lines:
+
+> `  "task": "function-calling",`<br>
+> `  "rows": 1000,`<br>
+> `  "strict_correct": 766,`<br>
+> `  "strict_pct": 76.6,`<br>
+> `  "lenient_correct": 799,`<br>
+> `  "lenient_pct": 79.9,`<br>
+> `  "rows_requested": 1000,`<br>
+> `  "errors": 0,`<br>
+> `  "cut_off_by_output_limit": 2,`<br>
+> `  "input_tokens": 432718,`<br>
+> `  "output_tokens": 318545,`<br>
+> `  "estimated_cost_usd_this_run": 0.0`
+
+To see what kind of mistakes a run made, use the scorer for this task:
 
 ```bash
 python eval/score_function_calling.py --before runs/xlam-original
@@ -173,8 +202,8 @@ The merge and the load took 21 minutes together.
 
 ```bash
 python eval/run_eval.py --data data/prepared/xlam_test.jsonl --out runs/xlam-fine-tuned \
-  --base-url http://127.0.0.1:8080/v1 --model ergo --concurrency 48 --price-in 0 --price-out 0 \
-  --no-thinking --max-tokens 2048
+  --task function-calling --base-url http://127.0.0.1:8080/v1 --model ergo --concurrency 48 \
+  --price-in 0 --price-out 0 --no-thinking --max-tokens 2048
 python eval/score_function_calling.py --before runs/xlam-original --after runs/xlam-fine-tuned
 ```
 
@@ -261,7 +290,7 @@ benchmark.
 | What you see | Likely cause | Fix |
 |---|---|---|
 | `hf download` ends with `401` or `403` | you are not signed in, or you have not accepted the dataset's terms | run `hf auth login`, then accept the terms on the dataset's page |
-| `run_eval.py` prints `exact_pct` of about 23% for the original | that line uses the rule for labels | use `eval/score_function_calling.py` |
+| `run_eval.py` prints `correct` and `exact_pct`, with about 23% for the original | `--task function-calling` was left out, so the answers were scored as labels | run the same command again with `--task function-calling`: it scores the saved answers again without asking the model |
 | The merge job fails with `/work/merged already has files in it; choose an empty folder` | the Banking77 merged copy is still there | run the merge with `MERGE_REPLACE=true` |
 | The merge job merges the Banking77 adapter | `TRAIN_RUN` is not set in this terminal | `export TRAIN_RUN=xlam`, then merge again with `MERGE_REPLACE=true` |
 | A scoring run with thinking on stops answering for minutes | a few requests think for a long time, and the default 10-minute timeout starts them again | keep `--timeout 3300 --max-attempts 1` |
