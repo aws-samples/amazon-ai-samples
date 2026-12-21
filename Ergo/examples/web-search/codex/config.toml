@@ -1,0 +1,28 @@
+# Codex CLI settings for Amazon Ergo 1.0 with its built-in web search.
+# Copy into ~/.codex/config.toml (or merge with what you have there). Tested with Codex CLI 0.166.0.
+
+model = "us.amazon.ergo-1.0"
+model_provider = "ergo"
+model_context_window = 1000000
+# Codex has no metadata for Ergo and would otherwise compact far below its real window.
+model_auto_compact_token_limit = 600000
+
+# The model's built-in web search. Codex sends the Responses API's web_search tool, and Bedrock runs the
+# searches: nothing on your machine connects to the websites.
+web_search = "live"
+
+# Commands the agent runs can write inside the project folder. Codex's default keeps them off the network;
+# web search still works, because Bedrock runs it. Set network_access = true if the agent's commands need
+# the internet (pip install, curl); lambda-example/run-example.sh does, to match our measurements.
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = false
+
+[model_providers.ergo]
+# Any name except "Amazon Bedrock": Codex treats a provider with exactly that name as its built-in
+# Bedrock provider, which needs AWS credentials instead of an API key.
+name = "Ergo on Bedrock"
+base_url = "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1"
+env_key = "AWS_BEARER_TOKEN_BEDROCK"
+wire_api = "responses"

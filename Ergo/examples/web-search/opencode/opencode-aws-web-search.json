@@ -1,0 +1,55 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "bedrock-runtime": {
+      "name": "Amazon Bedrock",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "env": [
+        "AWS_BEARER_TOKEN_BEDROCK"
+      ],
+      "settings": {
+        "baseURL": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1"
+      },
+      "models": {
+        "us.amazon.ergo-1.0": {
+          "name": "Ergo 1.0",
+          "limit": {
+            "context": 1000000,
+            "output": 32000
+          }
+        }
+      }
+    }
+  },
+  "model": "bedrock-runtime/us.amazon.ergo-1.0",
+  "mcp": {
+    "servers": {
+      "aws-web-search": {
+        "type": "local",
+        "enabled": true,
+        "codemode": false,
+        "command": [
+          "uv",
+          "run",
+          "--quiet",
+          "--with",
+          "mcp",
+          "--with",
+          "boto3>=1.45.5",
+          "python",
+          "/ABSOLUTE/PATH/TO/aws_web_search_mcp.py"
+        ],
+        "environment": {
+          "AWS_WEB_SEARCH_REGION": "us-east-1"
+        }
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "websearch",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ]
+}
