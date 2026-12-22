@@ -1,0 +1,26 @@
+# LiteLLM proxy settings for Claude Code with Amazon Ergo 1.0 and its built-in web search.
+# Tested with LiteLLM 1.106.5. LiteLLM signs requests to Bedrock with the AWS credentials in its environment.
+model_list:
+  - model_name: us.amazon.ergo-1.0
+    litellm_params:
+      # LiteLLM's bedrock_mantle provider speaks Bedrock's OpenAI-compatible Responses API;
+      # api_base points it at bedrock-runtime.
+      model: bedrock_mantle/us.amazon.ergo-1.0
+      api_base: https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1
+      aws_region_name: us-east-1
+    # These two lines make web search work. They send Claude Code's requests through LiteLLM's Responses
+    # API bridge instead of Chat Completions. On the bridge, Claude Code's WebSearch tool becomes the
+    # Responses API's built-in web_search tool, which Bedrock runs. Without them, the tool is dropped
+    # and Ergo answers "searches" from memory.
+    model_info:
+      mode: responses
+      use_openai_responses_path: true   # bedrock-runtime serves /openai/v1/responses
+
+litellm_settings:
+  # Claude Code sends Anthropic-only parameters (betas, thinking, cache_control); drop what Ergo can't take.
+  drop_params: true
+  modify_params: true
+
+general_settings:
+  # The key Claude Code uses to call this proxy. Set LITELLM_MASTER_KEY in LiteLLM's environment.
+  master_key: os.environ/LITELLM_MASTER_KEY
