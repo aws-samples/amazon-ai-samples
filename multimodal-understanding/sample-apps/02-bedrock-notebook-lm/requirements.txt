@@ -54,7 +54,7 @@ multidict==6.1.0
 networkx==3.3
 numpy==2.1.1
 openai==1.50.2
-orjson==3.10.7
+orjson==3.13.0
 packaging==24.1
 pandas==2.2.3
 pillow==10.4.0
