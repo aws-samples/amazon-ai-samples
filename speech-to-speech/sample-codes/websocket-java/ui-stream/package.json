@@ -9,6 +9,6 @@
     "preview": "node_modules/.bin/vite preview"
   },
   "devDependencies": {
-    "vite": "^6.3.5"
+    "vite": "^6.4.6"
   }
 }
