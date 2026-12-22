@@ -8,10 +8,10 @@ output of a successful run, and a troubleshooting table.
 
 ## Why self-host on Amazon EKS
 
-- **You pay for GPU hours, not per token.** With steady, heavy traffic, such as coding agents that resend the whole conversation on
-  every step, that can cost less per task.
-- **Data stays in your VPC.** The weights sit in your Amazon S3 bucket, inference runs on your nodes, and prompts and source code never
-  leave the cluster.
+- **You pay for GPU hours, not per token.** The cost of a million output tokens depends on how busy the node is. In the
+  [`--max-num-seqs` sweep report](sample-reports/max-num-seqs-sweep-report.html) it was about $510 with 1 request at a time and
+  about $15 with 128 at a time (`--max-num-seqs 128`), at the price of a longer wait for the first token (p95 22.7 s at 128).
+- **Your weights, your nodes.** The weights are in your own Amazon S3 bucket and the model runs on your own nodes.
 - **You reuse your platform.** The same Kubernetes, IAM, networking and dashboards as the rest of your workloads.
 - **You can split the cost.** Kubecost attributes the GPU node's cost to namespaces and pods.
 - **You choose the settings.** Context length, batching and caching are yours to set.
@@ -23,7 +23,7 @@ traffic a managed model API is the better choice.
 
 - An AWS account and an IAM identity that can create Amazon EKS clusters, Amazon EC2 and Amazon VPC resources, IAM roles, an Amazon S3
   bucket and an Amazon ECR repository, and can purchase an EC2 Capacity Block
-- `aws` (version 2), `eksctl`, `kubectl`, `helm` (v3+), `jq`, `curl`, `envsubst` and `python3` on your machine
+- `aws` (version 2), `eksctl`, `kubectl`, `helm` (v3+), `jq`, `curl`, `envsubst` and `python3` on your machine, and [`uv`](https://docs.astral.sh/uv/) (only for the coding-agent test)
 - About 1 TB of temporary disk in AWS to copy the model weights once (chapter 2)
 
 [Chapter 1](cookbook/01-before-you-start.md) checks all of these.
@@ -90,7 +90,7 @@ Follow them in order. Chapters 1 to 5 can be done days before the GPU exists. Ch
 | Temporary instance to copy the weights | a few dollars | chapter 2 only |
 
 The GPU node costs the same busy or idle, so the cost per token depends on how busy you keep it. Cost examples in the chapters use
-$113.67 an hour for the GPU node; replace it with your own rate. At that rate a million output tokens cost about $526 with one request
+$113.67 an hour for the GPU node; replace it with your own rate. At that rate a million output tokens cost about $529 with one request
 at a time and about $44 with 32 requests at a time, on the same node.
 
 ## Reference configuration
@@ -117,7 +117,7 @@ They are not a benchmark and not a performance commitment. The serving settings 
 | `serving/` | a Helm chart for the model server, with the settings that serve Ergo |
 | `observability/` | an OpenTelemetry collector, Jaeger, the NVIDIA DCGM exporter, Kubecost values and a Grafana dashboard |
 | `bench/` | test drivers: serving scenarios, a high-volume tool-call test, and a coding-agent harness on SWE-bench Verified tasks |
-| `sample-reports/` | four HTML reports from the reference configuration, to compare your own with. Download a file and open it in your browser to read it |
+| `sample-reports/` | five HTML reports and one Markdown report from the reference configuration, to compare your own with. Download a file and open it in your browser to read it |
 | `config.env` | every setting in one place; nothing account-specific is stored |
 
 ## Before you run it
@@ -129,9 +129,25 @@ They are not a benchmark and not a performance commitment. The serving settings 
   inside the cluster. Add an authenticating layer before any shared use, and review the security checklist in
   [chapter 9](cookbook/09-run-it-day-to-day.md).
 - **Third-party software and data.** The chapters pull software and data that are not part of this repository and have their own
-  licenses: the Ergo model weights (released under the
-  [Amazon Ergo Open-Weights License](https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md)), vLLM, Kubecost, Grafana, Jaeger, the OpenTelemetry collector, the NVIDIA device plugin and DCGM
-  exporter, OpenAI Codex CLI, and the SWE-bench Verified dataset and its task images. Review their terms before use.
+  licenses. Review their terms before use.
+
+  | Part | Used for | License |
+  |---|---|---|
+  | Ergo model weights | the model | [Amazon Ergo Open-Weights License](https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md) |
+  | vLLM image (`vllm/vllm-openai`) | serves Ergo | Apache-2.0 |
+  | llama.cpp server image | serves the CPU stand-in model | MIT |
+  | SmolLM2-360M-Instruct, GGUF build by bartowski | the CPU stand-in model | see its model card on Hugging Face |
+  | Jaeger | traces | Apache-2.0 |
+  | NVIDIA DCGM exporter | GPU metrics | Apache-2.0 |
+  | AWS Distro for OpenTelemetry collector | metrics and traces | Apache-2.0 |
+  | AWS CLI image | copies the weights to the node | Apache-2.0 |
+  | OpenAI Codex CLI | the coding-agent test | Apache-2.0 |
+  | Grafana | dashboards (installed unmodified from the official `grafana/grafana` Helm chart by `scripts/observability.sh`) | [AGPL-3.0](https://github.com/grafana/grafana/blob/main/LICENSE) |
+  | Prometheus | metrics store (installed with the Kubecost Helm chart) | [Apache-2.0](https://github.com/prometheus/prometheus/blob/main/LICENSE) |
+  | `curlimages/curl` image (`curlimages/curl:8.11.1`) | downloads the weights file in the chart's `http` mode | [curl license](https://curl.se/docs/copyright.html) (MIT-style) |
+  | Kubecost, the NVIDIA device plugin, the SWE-bench Verified dataset and its task images | cost view, GPU scheduling, the coding-agent test | see each project |
+
+  Licenses are listed for convenience. Check each project's own terms before you use it.
 
 ## Security
 

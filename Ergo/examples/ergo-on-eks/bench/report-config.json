@@ -132,7 +132,7 @@
   "stand_in": {
    "instance": "m7i.xlarge",
    "node_hourly_usd": 0.2016,
-   "label": "STAND-IN PRICE: m7i.xlarge on-demand, us-west-2, node only (unverified; excludes EKS control plane and storage)"
+   "label": "STAND-IN PRICE: m7i.xlarge on-demand, region not checked, node only (unverified; excludes EKS control plane and storage)"
   },
   "ergo": {
    "instance": "p6-b200.48xlarge",

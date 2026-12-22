@@ -9,5 +9,9 @@ reports/
 bench/coding-agent/tasks*.json
 bench/coding-agent/.venv/
 __pycache__/
+.venv/
+.env
+*.pem
+*.key
 # Codex's model list, downloaded by the coding-agent runner
 bench/coding-agent/.codex-models-*.json

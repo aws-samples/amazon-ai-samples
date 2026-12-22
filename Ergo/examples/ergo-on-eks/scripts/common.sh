@@ -13,7 +13,7 @@ need() { command -v "$1" >/dev/null 2>&1 || { echo "missing tool: $1 (see cookbo
 
 check_tools() { for t in aws eksctl kubectl helm curl envsubst jq python3; do need "$t"; done; }
 
-# Flag parsing shared by deploy.sh, teardown.sh and diag.sh.
+# Flag parsing shared by deploy.sh and teardown.sh.
 # Callers set before calling parse_args "$@":
 #   USAGE          usage line printed on -h and on errors
 #   ALLOW_ACCOUNT  1 to accept --account (default 0)

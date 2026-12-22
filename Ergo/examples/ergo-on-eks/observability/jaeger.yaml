@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-# Jaeger all-in-one: trace store and UI for the demo. Traces are kept in memory (lost on restart).
+# Jaeger all-in-one: trace store and UI for this sample. Traces are kept in memory (lost on restart).
 # ClusterIP only. The UI has no login, so it is reached through `kubectl port-forward` on localhost and nothing else.
 apiVersion: apps/v1
 kind: Deployment
