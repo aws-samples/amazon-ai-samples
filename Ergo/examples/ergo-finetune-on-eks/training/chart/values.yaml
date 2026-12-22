@@ -1,0 +1,93 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+# One chart, three workloads. Each Helm release installs the one named by `workload`:
+#   train   a Job: copy weights and data to the node, fine-tune, keep copying checkpoints to S3
+#   merge   a Job: merge an adapter into a second copy of the weights on the node
+#   serve   a Deployment and Service: vLLM on the original or the merged weights
+# scripts/finetune.sh sets `workload` and the values marked "set by the script". See the cookbook.
+workload: ""                      # train | merge | serve; set by the script
+
+# Training image: NVIDIA NeMo AutoModel at one commit, built in cookbook chapter 4.
+image:
+  repository: ""                  # <account>.dkr.ecr.<region>.amazonaws.com/ergo-finetune; set by the script
+  tag: nemo-6f989ad
+  pullPolicy: IfNotPresent
+awsCliImage: public.ecr.aws/aws-cli/aws-cli:2.22.35
+
+# Service account with an EKS Pod Identity that can read the weights prefix and read and write the work prefix
+# (infra/eksctl-finetune.yaml). Pods on the GPU node have no other AWS access.
+serviceAccountName: ergo-finetune
+
+s3:
+  weightsUri: ""                  # s3://<bucket>/ergo-mxfp4/      the original weights; set by the script
+  workUri: ""                     # s3://<bucket>/ergo-finetune/   data in, checkpoints out; set by the script
+
+# Folders on the GPU node's disk. They outlive pods, so a restarted job finds the weights and its checkpoints.
+node:
+  weightsHostPath: /var/lib/ergo-weights     # the same folder the inference sample's chart uses
+  workHostPath: /var/lib/ergo-finetune       # data, checkpoints, the merged weights
+
+gpus: 8
+shmSize: 64Gi                     # shared memory between the 8 GPU processes
+resources:
+  requests: { cpu: "96", memory: 800Gi }
+  limits: { "nvidia.com/gpu": 8, memory: 1600Gi }
+nodeSelector: { workload: accelerator }
+tolerations:
+  - { key: accelerator, operator: Exists, effect: NoSchedule }
+  - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
+
+# Files passed with --set-file by the script, so the chart uses the same files as the rest of the sample.
+files:
+  recipe: ""                      # train/ergo_banking77_lora_mxfp4.yaml
+  mergeAdapter: ""                # train/merge_adapter.py
+  makeTinyCheckpoint: ""          # train/make_tiny_checkpoint.py
+
+train:
+  run: banking77                     # checkpoints go to <work>/checkpoints/<run> and s3://.../checkpoints/<run>
+  dataFile: train.jsonl           # files in s3://.../data/, copied to /work/data on the node
+  validationFile: validation.jsonl
+  tiny: false                     # true: build and train the small stand-in model instead (a 3-minute check)
+  maxSteps: 1800
+  checkpointEverySteps: 300
+  validateEverySteps: 300
+  learningRate: "0.0001"
+  rowsPerGpu: 2
+  extraArgs: []                   # more `--key value` overrides for the recipe
+  backoffLimit: 2                 # a failed pod is replaced up to twice; training resumes from the last checkpoint
+  syncEverySeconds: 300           # how often checkpoints are copied to S3 while training runs
+
+merge:
+  run: banking77
+  checkpoint: LATEST              # LATEST, LOWEST_VAL or a folder name such as epoch_0_step_499
+  outDir: merged                  # under the work folder on the node
+  replace: false                  # true: delete an earlier merged copy first (the node has room for one)
+
+serve:
+  weights: original               # original | merged
+  modelName: ergo
+  image:
+    repository: vllm/vllm-openai
+    tag: "nightly-899943466f2da961fc8b31da38a951547966b749"   # the build the inference sample measured
+    pullPolicy: IfNotPresent
+  # The arguments and environment the inference sample uses on p6-b200.48xlarge, without tracing.
+  args:
+    - serve
+    - /models
+    - --served-model-name=$(MODEL_NAME)
+    - --host=0.0.0.0
+    - --port=8080
+    - --tensor-parallel-size=8
+    - --enable-expert-parallel
+    - --max-model-len=131072
+    - --gpu-memory-utilization=0.92
+    - --enable-prefix-caching
+    - --enable-auto-tool-choice
+    - --tool-call-parser=ergo
+    - --reasoning-parser=ergo
+    - --disable-custom-all-reduce
+    - --moe-backend=marlin
+  env:
+    - { name: VLLM_ALLREDUCE_USE_SYMM_MEM, value: "0" }
+    - { name: VLLM_ALLREDUCE_USE_FLASHINFER, value: "0" }
+  progressDeadlineSeconds: 5400

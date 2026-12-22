@@ -1,0 +1,8 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+apiVersion: v2
+name: ergo-finetune
+description: LoRA fine-tuning of the 4-bit Ergo weights on one 8-GPU node, with jobs to merge the adapter and serve the result with vLLM.
+type: application
+version: 0.1.0
+appVersion: "nemo-6f989ad"

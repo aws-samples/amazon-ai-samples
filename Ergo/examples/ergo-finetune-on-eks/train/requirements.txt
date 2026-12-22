@@ -1,0 +1,4 @@
+# For train/merge_adapter.py and its tests. The training image already has both.
+torch>=2.10
+safetensors>=0.5
+pytest>=8.0
