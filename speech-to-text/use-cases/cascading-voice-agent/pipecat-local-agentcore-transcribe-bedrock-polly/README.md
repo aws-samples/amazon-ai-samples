@@ -7,8 +7,6 @@ by [Pipecat](https://docs.pipecat.ai/). This sample makes **Amazon Transcribe**
 
 > **Note:** This sample is for demonstration and learning purposes only and is **not intended for production use as-is**. It makes billed AWS API calls. Before deploying, review and test it against your own security, compliance, and operational requirements — including scoping the IAM policy in `part-2-agentcore/iam/` to your specific resources and adding authentication and authorization to the Part 2 WebSocket endpoint.
 
-![Cascaded voice agent architecture](assets/architecture.png)
-
 ```
   🎙  speech
    │
@@ -50,13 +48,6 @@ Both parts use the **identical cascade wiring** — the only thing that changes 
 the Pipecat *transport* that moves audio in and out. Start with Part 1 to get the
 agent talking on your laptop in minutes, then deploy the same pipeline to the
 cloud in Part 2.
-
-## Get the code
-
-```bash
-git clone https://github.com/aws-samples/amazon-ai-samples.git
-cd amazon-ai-samples/speech-to-text/use-cases/cascading-voice-agent/pipecat-local-agentcore-transcribe-bedrock-polly
-```
 
 ## Prerequisites (both parts)
 
@@ -116,11 +107,10 @@ Two things to keep in mind:
 ## Repository layout
 
 ```
-pipecat-local-agentcore-transcribe-bedrock-polly/
+.
 ├── README.md                     ← you are here
+├── LICENSE
 ├── .gitignore
-├── assets/
-│   └── architecture.png
 ├── part-1-local-cascade/         ← run the cascade on your laptop
 │   ├── README.md
 │   ├── bot.py
@@ -138,7 +128,9 @@ pipecat-local-agentcore-transcribe-bedrock-polly/
     ├── requirements.txt
     ├── Dockerfile
     ├── .env.example
-    └── iam/agentcore-execution-policy.json
+    └── iam/
+        ├── agentcore-execution-policy.json
+        └── agentcore-trust-policy.json
 ```
 
 ## Where this is going next
@@ -147,14 +139,6 @@ The cascade is transport-agnostic, so the same pattern ports to other Pipecat
 transports — a browser, a phone call, or a local microphone — with minimal
 change, keeping Transcribe + Polly + Bedrock in place.
 
-## Related samples
-
-For other frameworks running the same Amazon Transcribe → Amazon Bedrock → Amazon Polly cascade
-(Pipecat with a browser client on AgentCore, Pipecat with WebRTC or Daily, LangChain, and LiveKit),
-see [`text-to-speech/use-cases/cascading-voice-agent/`](../../../../text-to-speech/use-cases/cascading-voice-agent/).
-This sample focuses on the text boundaries between stages: boundary transcript logging, per-stage
-latency metrics, a tool call, and an optional Amazon Bedrock guardrail, starting from a laptop microphone.
-
 ## License
 
-This sample is licensed under the MIT-0 License. See the [LICENSE](../../../../LICENSE) file.
+This sample is licensed under the MIT-0 License. See `LICENSE`.

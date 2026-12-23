@@ -3,11 +3,11 @@
 #
 # Auditability is the headline reason to choose a cascade, so this makes the
 # benefit real rather than asserted:
-#   * BoundaryLogger — at INFO it logs a per-turn marker at each boundary: the
-#     turn number and the character length of what the agent *heard* and what it
-#     *says* (no transcript content by default). Set LOG_TRANSCRIPTS=1 to also
-#     log the full text — for local demos only, since transcripts can contain
-#     PII (see the README note on Amazon Transcribe streaming PII redaction).
+#   * BoundaryLogger — at INFO it logs the character length of the text crossing
+#     each boundary (what the agent *heard* and what it *says*), one line per
+#     text frame, with no transcript content by default. Set LOG_TRANSCRIPTS=1 to
+#     log the full text — for local demos only, since transcripts can contain PII
+#     (see the README note on Amazon Transcribe streaming PII redaction).
 #   * MetricsLogger — per-stage latency: time-to-first-byte (TTFB) and
 #     processing time, which Pipecat emits as MetricsFrames when
 #     PipelineParams(enable_metrics=True).
@@ -40,34 +40,32 @@ LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "0") == "1"
 
 
 class BoundaryLogger(FrameProcessor):
-    """Logs a per-turn marker at each cascade boundary, at INFO.
+    """Logs the text crossing a cascade boundary, at INFO.
 
-    Place one instance after the STT stage (it marks final user transcripts) and
-    one after the TTS stage (it marks the text handed to Polly, i.e. what the
-    agent says). By default it logs only the turn number and the text length, so
-    the inspectable-boundary benefit is visible without writing transcript
-    content — which can contain PII — to the logs. Set ``LOG_TRANSCRIPTS=1`` to
-    also log the full text; that is intended for local demos only.
+    Place one instance after the STT stage (it logs what the user said) and one
+    after the TTS stage (it logs the text handed to Polly, i.e. what the agent
+    says). By default each line shows only the text length — no content — so the
+    inspectable-boundary benefit is visible without writing transcript text,
+    which can contain PII, to the logs. Set ``LOG_TRANSCRIPTS=1`` to log the full
+    text; that is intended for local demos only.
+
+    One line is emitted per text frame at the boundary, not per conversation
+    turn: Amazon Transcribe can emit several final segments for one user turn and
+    Amazon Polly emits text per sentence, so these are frame-level markers.
     """
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._turn = 0
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
-        if isinstance(frame, TranscriptionFrame):
-            self._turn += 1
+        if isinstance(frame, TranscriptionFrame):            # what Transcribe heard
             if LOG_TRANSCRIPTS:
-                logger.info(f"🗣  heard  [turn {self._turn}]: {frame.text!r}")
+                logger.info(f"🗣  heard : {frame.text!r}")
             else:
-                logger.info(f"🗣  heard  [turn {self._turn}]: {len(frame.text)} chars")
-        elif isinstance(frame, TTSTextFrame):
-            self._turn += 1
+                logger.info(f"🗣  heard : {len(frame.text)} chars")
+        elif isinstance(frame, TTSTextFrame):                # what Polly will say
             if LOG_TRANSCRIPTS:
-                logger.info(f"🔊 speaks [turn {self._turn}]: {frame.text!r}")
+                logger.info(f"🔊 speaks: {frame.text!r}")
             else:
-                logger.info(f"🔊 speaks [turn {self._turn}]: {len(frame.text)} chars")
+                logger.info(f"🔊 speaks: {len(frame.text)} chars")
         await self.push_frame(frame, direction)
 
 

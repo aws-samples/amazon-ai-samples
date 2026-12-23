@@ -122,11 +122,30 @@ for pre-signed URL generation.
 
 ## 5. IAM
 
-The runtime's execution role needs the permissions in
-[`iam/agentcore-execution-policy.json`](iam/agentcore-execution-policy.json):
-`transcribe:StartStreamTranscription*`, `polly:SynthesizeSpeech`, and
-`bedrock:InvokeModel*` (scoped to Anthropic foundation models and
-`us.anthropic.*` inference profiles). Attach it to the role AgentCore assumes.
+The runtime's execution role needs **both** a permissions policy and a trust policy.
+
+**Permissions** — [`iam/agentcore-execution-policy.json`](iam/agentcore-execution-policy.json) grants
+what the agent calls — `transcribe:StartStreamTranscription*`, `polly:SynthesizeSpeech`,
+`bedrock:InvokeModel*` (scoped to Anthropic foundation models and `us.anthropic.*` inference profiles),
+and `bedrock:ApplyGuardrail` for the optional guardrail — plus what the AgentCore runtime itself needs:
+**pulling the container image from Amazon ECR** (`ecr:GetAuthorizationToken`, `ecr:BatchGetImage`,
+`ecr:GetDownloadUrlForLayer`, `ecr:BatchCheckLayerAvailability`) and **writing Amazon CloudWatch Logs**
+(`logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents`). Scope the ECR resource to your
+image's repository and the logs resource to the runtime's log group if they differ from the file's defaults.
+
+**Trust policy** — [`iam/agentcore-trust-policy.json`](iam/agentcore-trust-policy.json) lets
+`bedrock-agentcore.amazonaws.com` assume the role (`sts:AssumeRole`), with `aws:SourceAccount` /
+`aws:SourceArn` conditions to guard against the confused-deputy problem. Replace `<YOUR_ACCOUNT_ID>` before
+creating the role (the `SourceArn` is scoped to your account across Regions).
+
+Create the role with the trust policy, attach the permissions, and use its ARN as the execution role when you deploy:
+
+```bash
+aws iam create-role --role-name cascade-voice-agent-exec \
+  --assume-role-policy-document file://iam/agentcore-trust-policy.json
+aws iam put-role-policy --role-name cascade-voice-agent-exec \
+  --policy-name cascade-voice-agent --policy-document file://iam/agentcore-execution-policy.json
+```
 
 ## 6. Troubleshooting
 
