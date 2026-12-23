@@ -20,7 +20,7 @@ the transport: instead of a local microphone, audio flows over a **WebSocket**.
 ## Why these choices
 
 - **WebSocket transport.** AgentCore Runtime natively supports a WebSocket served
-  at the `/ws` path — the simplest protocol for bidirectional audio. `agent.py`
+  at the `/ws` path — a straightforward protocol for carrying bidirectional audio over a single persistent connection. `agent.py`
   exposes exactly that, plus `/ping` for health checks, on port **8080**.
 - **ARM64 container.** AgentCore Runtime runs **Graviton (ARM64)** only — the
   `Dockerfile` pins `--platform=linux/arm64`.
@@ -126,8 +126,7 @@ The runtime's execution role needs the permissions in
 [`iam/agentcore-execution-policy.json`](iam/agentcore-execution-policy.json):
 `transcribe:StartStreamTranscription*`, `polly:SynthesizeSpeech`, and
 `bedrock:InvokeModel*` (scoped to Anthropic foundation models and
-`us.anthropic.*` inference profiles), and `bedrock:ApplyGuardrail` for the optional
-guardrail. Attach it to the role AgentCore assumes.
+`us.anthropic.*` inference profiles). Attach it to the role AgentCore assumes.
 
 ## 6. Troubleshooting
 
