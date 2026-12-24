@@ -1,0 +1,10 @@
+# Part 1 — local cascaded voice agent
+#
+# Pinned to the exact versions tested (Pipecat 1.19; 1.16+ is required for the
+# STT resampling this sample relies on).
+# Extras:
+#   aws    -> aiobotocore (Transcribe / Bedrock / Polly services)
+#   local  -> pyaudio (microphone + speaker transport; needs PortAudio, see README)
+#   silero -> Silero VAD (onnxruntime ships as a base dependency)
+pipecat-ai[aws,local,silero]==1.19.0
+python-dotenv==1.2.4

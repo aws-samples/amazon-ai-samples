@@ -1,0 +1,7 @@
+# Part 2 — cascaded voice agent on Bedrock AgentCore Runtime.
+# No `local` extra here: audio arrives over the WebSocket, not a microphone.
+# Pinned to the exact versions tested (Pipecat 1.19; 1.16+ required for STT resampling).
+pipecat-ai[aws,silero,websocket]==1.19.0
+python-dotenv==1.2.4
+fastapi==0.168.4
+uvicorn==0.58.0
