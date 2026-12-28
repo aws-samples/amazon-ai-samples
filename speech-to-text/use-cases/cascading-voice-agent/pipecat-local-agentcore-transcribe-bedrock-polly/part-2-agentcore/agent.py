@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket
 from loguru import logger
 
-from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.silero import SileroVADAnalyzer, VADParams
 from pipecat.frames.frames import LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker, ProcessorUnusablePolicy
@@ -62,8 +62,9 @@ POLLY_ENGINE = os.getenv("POLLY_ENGINE", "generative")
 SYSTEM_PROMPT = (
     "You are a friendly, helpful assistant in a spoken conversation. "
     "Your replies are read aloud by a text-to-speech engine, so keep them short "
-    "and conversational: no markdown, no bullet points, no emojis. Answer in one "
-    "or two sentences unless asked for more. "
+    "and conversational: no markdown, no bullet points, no emojis, and no text "
+    "that can't be spoken naturally. Answer in one or two sentences unless asked "
+    "for more. "
     "If the user asks about an order, call the get_order_status tool with their "
     "order ID rather than guessing, then tell them the status in one sentence."
 )
@@ -99,11 +100,15 @@ def build_pipeline(transport: BaseTransport) -> tuple[PipelineWorker, LLMContext
     )
 
     # The context advertises the tool; the Silero VAD enables barge-in (user
-    # speech interrupts the agent mid-reply).
+    # speech interrupts the agent mid-reply). stop_secs=0.8 matches Part 1 so the
+    # deployed agent uses the same turn-end timing as the local run (Pipecat's
+    # default 0.2s ends a turn on normal mid-sentence pauses).
     context = LLMContext(tools=[get_order_status_schema])
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
-        user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+        user_params=LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.8)),
+        ),
     )
 
     # BoundaryLogger exposes the inspectable text at each boundary (INFO);

@@ -51,7 +51,7 @@ logger.add(sys.stderr, level=os.getenv("LOG_LEVEL", "INFO"))
 # (see POLLY_REGION below).
 AWS_REGION = os.getenv("AWS_REGION", "us-east-2")
 
-# Bedrock *inference profile* id (dated format), not a bare foundation-model id.
+# Bedrock *inference profile* id (us.* geographic profile), not a bare foundation-model id.
 # List what your account can use with:  aws bedrock list-inference-profiles
 # Lower-latency / lower-cost alternative: us.anthropic.claude-haiku-4-5-20251001-v1:0
 BEDROCK_MODEL_ID = os.getenv(
