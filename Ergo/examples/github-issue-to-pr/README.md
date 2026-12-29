@@ -287,5 +287,5 @@ full toolchain to build and test the code.
 | CI doesn't run on the PR | This is expected with `GITHUB_TOKEN`. Set up the GitHub App, or mark the PR **Ready for review**. |
 | `Patch rejected: ...`, and the issue comment says the change didn't pass the patch checks | The comment links to the run, and the log says which check failed. If the change is legitimate, raise `ERGO_MAX_FILES` or `ERGO_MAX_LINES`, or make the change yourself. |
 | The agent can't run the tests | Add your toolchain and dependencies to the workflow's setup steps. The agent log (in the `ergo-result` artifact) shows what it tried. |
-| The run hits the 45-minute agent limit | Split the issue into smaller ones, or lower `ERGO_REASONING_EFFORT`. |
+| The run hits the 45-minute agent limit | Split the issue into smaller ones. |
 | `ERGO_REASONING_EFFORT must be ...` or `ERGO_HARNESS must be ...` | Fix the repository variable. The workflow checks these values before it starts the agent. |
