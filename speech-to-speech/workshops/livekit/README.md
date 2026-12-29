@@ -13,7 +13,7 @@ LiveKit provides high-level SDKs to power WebRTC-based applications. To launch a
     - The sample code also includes a lightweight React web application that serves as an example of a customized LiveKit UI under the `ui` folder.
 
 
-![CDK architecture](/static/sonic-livekit-architecture.png)
+![CDK architecture](../static/sonic-livekit-architecture.png)
 
 ## Install LiveKit
 Clone the repository — skip this step if you’ve already cloned the code by following the instructions in the parent folder.
@@ -100,7 +100,7 @@ uv run python agent.py connect --room my-first-room
 
 - Choose *Manual* tab.
 
-![Livekit UI Manul Setting](/static/livekit-ui-manul-setting.png)
+![Livekit UI Manul Setting](../static/livekit-ui-manul-setting.png)
 
 - In the first text field, enter the LiveKit server HTTP URL which we launched in the previous step: `ws://localhost:7880`.
 
@@ -121,7 +121,7 @@ uv run python agent.py connect --room my-first-room
 - Choose *Connect*.
     You are now connected to Sonic via the LiveKit Sandbox UI. You can start a conversation with Sonic at any time.
 
-    ![Livekit Sandbox UI](/static/livekit-sandbox-ui.png)
+    ![Livekit Sandbox UI](../static/livekit-sandbox-ui.png)
 
 > If you’re disconnected from the LiveKit room, you will have to restart the agent process (agent.py) to talk to Amazon Nova Sonic again. 
 

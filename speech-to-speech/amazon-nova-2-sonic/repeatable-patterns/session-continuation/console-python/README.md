@@ -307,9 +307,9 @@ Each recording contains:
 
 ## Related Examples
 
-- **[resume-conversation](../../repeatable-patterns/resume-conversation)**: Resume conversations across different sessions (cross-session resumption)
-- **[chat-history-logger](../../repeatable-patterns/chat-history-logger)**: Log and analyze conversation history
-- **[token-usage-logger](../../repeatable-patterns/token-usage-logger)**: Monitor token consumption
+- **[resume-conversation](../../resume-conversation)**: Resume conversations across different sessions (cross-session resumption)
+- **[chat-history-logger](../../chat-history-logger)**: Log and analyze conversation history
+- **[token-usage-logger](../../token-usage-logger)**: Monitor token consumption
 
 ## Detailed Sequence Diagram
 
