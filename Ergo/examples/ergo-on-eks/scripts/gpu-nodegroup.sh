@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-# Real Ergo on a GPU node bound to an EC2 Capacity Block, added to the slim-demo cluster. See cookbook/05-reserve-gpu-capacity.md.
+# Real Ergo on a GPU node bound to an EC2 Capacity Block, added to the cluster. See cookbook/05-reserve-gpu-capacity.md.
 # Usage: scripts/gpu-nodegroup.sh <command> --account <12-digit-id> [--profile <name>]
 #   offers     list Capacity Block offers for GPU_INSTANCE_TYPE in AWS_REGION (next 8 days, 24 h)   read-only
 #   dry-run    render the eksctl config and the Helm manifest, run eksctl --dry-run                  read-only
@@ -26,6 +26,7 @@ N=""; if [ "$CMD" = "scale" ]; then N="${1:-}"; shift || true; fi
 USAGE="scripts/gpu-nodegroup.sh offers|dry-run|prep|prep-check|create|arm|disarm|scale N|serve|status|delete --account <12-digit-id> [--profile <name>]"
 case "$CMD" in offers|dry-run|prep|prep-check|create|arm|disarm|scale|serve|status|delete) ;; *) echo "Usage: $USAGE" >&2; exit 2 ;; esac
 ALLOW_ACCOUNT=1; ALLOW_DRY_RUN=0; REQUIRE_ACCOUNT=1
+echo "Region: $AWS_REGION (from your shell if exported, else config.env)"
 parse_args "$@"
 check_tools
 check_account
@@ -90,7 +91,10 @@ do_prep() {
         --query VpcEndpoint.VpcEndpointId --output text
     else echo "S3 gateway endpoint already exists in $vpc"; fi
     kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
-    eksctl create addon -f "$ROOT/.rendered/s12-cluster.yaml" 2>/dev/null || eksctl create addon --cluster "$CLUSTER_NAME" --name eks-pod-identity-agent 2>/dev/null || true
+    # Create the Pod Identity agent add-on once; any real error from eksctl is shown.
+    if ! aws eks describe-addon --cluster-name "$CLUSTER_NAME" --addon-name eks-pod-identity-agent >/dev/null 2>&1; then
+      eksctl create addon --cluster "$CLUSTER_NAME" --name eks-pod-identity-agent
+    fi
     if [ "$(aws eks list-pod-identity-associations --cluster-name "$CLUSTER_NAME" --namespace "$NAMESPACE" --service-account "$GPU_VLLM_SERVICE_ACCOUNT" --query 'length(associations)' --output text)" = "0" ]; then
       eksctl create podidentityassociation -f "$cfg"
     else echo "Pod identity for $NAMESPACE/$GPU_VLLM_SERVICE_ACCOUNT already exists"; fi

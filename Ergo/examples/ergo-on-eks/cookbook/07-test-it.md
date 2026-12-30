@@ -37,7 +37,7 @@ RELEASE=ergo-gpu scripts/run-scenarios.sh --model ergo --stand-in 0 --yes --run 
 ```
 
 Reports land in `reports/` on your machine as Markdown, HTML and JSON. Open the `.html` file in your browser. The summary file has one
-PASS, FAIL or SKIPPED per scenario.
+verdict (PASS, WARN or FAIL) per scenario that ran.
 
 **Example output** (the last lines of the run):
 
@@ -50,8 +50,7 @@ PASS, FAIL or SKIPPED per scenario.
 > spends the whole limit on thinking and every tool-call check fails: 0 of 5 valid tool calls at 64 tokens, 5 of 5 at 1,024, on the
 > same questions.
 
-Two results you can ignore: **S8 (prefix cache) shows FAIL** because the runner times the first answer token, which includes
-thinking; and the server statistics are empty because the runner reads metric names from a different server. Use the dashboard for those.
+Results to read with care: **S8 (prefix cache)** shows FAIL in the sample report. The runner times the first answer token, and Ergo thinks first, so the time to the first token hardly changes between a warm and a cold prefix (6.25 s against 5.69 s on turn 6, a ratio of 0.9). Judge caching by the dashboard instead. **S1 (start-up)** shows PASS: 859 s from pod creation to Ready, of which 714 s was the weights init and 137 s from server start to Ready.
 
 ## Step 2: Run the coding-agent test
 
@@ -72,9 +71,9 @@ It adds a node group named `sandbox` with one m7i.2xlarge, and the namespace `s1
 metadata hop limit must be 1. Run:
 
 ```bash
-LT_ID=$(aws eks describe-nodegroup --cluster-name ergo-slim --nodegroup-name sandbox \
+LT_ID=$(aws eks describe-nodegroup --cluster-name ergo-on-eks --nodegroup-name sandbox \
   --query nodegroup.launchTemplate.id --output text)
-LT_VER=$(aws eks describe-nodegroup --cluster-name ergo-slim --nodegroup-name sandbox \
+LT_VER=$(aws eks describe-nodegroup --cluster-name ergo-on-eks --nodegroup-name sandbox \
   --query nodegroup.launchTemplate.version --output text)
 aws ec2 describe-launch-template-versions --launch-template-id $LT_ID --versions $LT_VER \
   --query 'LaunchTemplateVersions[0].LaunchTemplateData.MetadataOptions'
@@ -93,7 +92,7 @@ If the hop limit is not 1, add a launch template version that sets it before you
 Run:
 
 ```bash
-aws eks update-nodegroup-config --cluster-name ergo-slim --nodegroup-name sandbox \
+aws eks update-nodegroup-config --cluster-name ergo-on-eks --nodegroup-name sandbox \
   --scaling-config minSize=1,maxSize=3,desiredSize=3
 ```
 
@@ -143,7 +142,7 @@ tested and did not pass; `NO PATCH` means the agent changed nothing or ran out o
 **2.7 Scale the sandbox back down.** When the test has finished, run:
 
 ```bash
-aws eks update-nodegroup-config --cluster-name ergo-slim --nodegroup-name sandbox \
+aws eks update-nodegroup-config --cluster-name ergo-on-eks --nodegroup-name sandbox \
   --scaling-config minSize=1,maxSize=3,desiredSize=1
 ```
 
@@ -159,9 +158,9 @@ Docker Hub allows 100 image pulls an hour from one address, and every task pulls
 this can go without a registry mirror.
 
 Per task you get a folder `reports/s12-<time>/<task>/attempt-1/` with the agent's transcript, its patch, the test log and the result.
-`python3 scripts/coding_agent_report.py reports/s12-<time> --node-hourly-usd <price>` builds one page that shows the run visually: a tile
-per bug, time and token bars, and for every bug the issue, the commands the agent ran, the code before and after its change, and the
-grade.
+`python3 scripts/coding_agent_report.py reports/s12-<time> --node-hourly-usd <price>` builds one page of notes on the run: how the test
+works, what the GPU node did (wall time, tokens, node cost), a few bugs worked through with the issue, the commands the agent ran, its
+patch and the grade, a collapsed table of the other bugs, and what went wrong.
 
 Runner settings worth knowing (`scripts/run-coding-agent.sh --help` lists all of them):
 
@@ -176,21 +175,19 @@ Runner settings worth knowing (`scripts/run-coding-agent.sh --help` lists all of
 What to know about the score:
 
 - **The agent's network is locked by default**, and that is what makes the score valid. An init container adds firewall rules the
-  agent cannot change; the agent pod reaches only Ergo and cluster DNS; the patch is graded in a separate, clean pod. With internet
-  access the same test scored 22 of 24, because the agent looked up the real projects and their fixes in 18 of the 24 tasks.
+  agent cannot change; the agent pod reaches only Ergo and cluster DNS; the patch is graded in a separate, clean pod. In a run whose report is not included here, internet
+  access gave 22 of 24, because the agent looked up the real projects and their fixes in 18 of the 24 tasks.
   A score from `--egress open` is not a measure of the model.
 - **Two tasks cannot pass in this sandbox** (`psf__requests-1766`, `psf__requests-2317`): their tests call an outside website. Count
   out of 22 if you want to exclude them.
-- **Expect a point or two of variation** between runs: three runs on the same 24 tasks gave 19, 18 and 17 on the first try (19, 18
+- **Expect a point or two of variation** between runs: in three runs on the same 24 tasks (reports not included) the first-try score was 19, 18 and 17 (19, 18
   and 18 with one retry).
 - **An attempt that stops at the 30-minute limit still counts.** Its token count can be missing from the report, because Codex prints
   its usage only when a turn finishes.
 - **A larger sample gave about the same rate.** The 24 tasks lean easy. A run on 100 more, drawn at random from SWE-bench
-  Verified (one attempt each, 12 at a time, network locked), gave **77 of 100** in 128 minutes, $3.14 of GPU time per resolved bug.
-  By the benchmark's own difficulty rating: 27 of 29 rated "under 15 minutes", 43 of 60 rated "15 minutes to 1 hour", 6 of 10 rated
-  "1 to 4 hours", 1 of 1 rated longer. Sixteen bugs hit the agent's 30-minute limit; 6 of those had already made a change that passed.
-  With 100 bugs the true rate is likely between about 69% and 85%.
-- **Cost of one 24-task run:** 66 minutes of the GPU node is $125.61 at $113.67 an hour, or $6.61 per resolved bug. The GPUs were far from full.
+  Verified (one attempt each, 12 at a time, network locked), gave **77 of 100** in 128 minutes, $2.42 of GPU time per attempt ($242 for the run)
+  ([report](../sample-reports/coding-agent-100-bugs-report.html)). In that report, 16 attempts hit the agent's 30-minute limit and have no token count.
+- **Cost of one 24-task run** (run note, report not included): about 66 minutes of the GPU node, about $125 at $113.67 an hour. The GPUs were far from full.
 
 ### Inside a task pod
 
@@ -232,14 +229,14 @@ python3 bench/toolcall_fanout.py --endpoint http://127.0.0.1:8000 --model ergo -
 
 **Example output**:
 
-> `[S9] 1 tasks x 40 calls: 40/40 valid, 0.4 calls/s, p50 2.22s p99 3.87s, fan-out p50 93s, waiting max 0.0`<br>
-> `[S9] 8 tasks x 40 calls: 319/320 valid, 2.5 calls/s, p50 3.05s p99 4.94s, fan-out p50 120s, waiting max 1.0`<br>
-> `[S9] 32 tasks x 40 calls: 1271/1280 valid, 7.0 calls/s, p50 4.31s p99 7.86s, fan-out p50 169s, waiting max 3.0`<br>
-> `[S9] verdict FAIL: 1630/1640 valid.`
+> `[tool calls] 1 tasks x 40 calls: 40/40 valid, 0.4 calls/s, p50 2.22s p99 3.87s, fan-out p50 93s, waiting max 0.0`<br>
+> `[tool calls] 8 tasks x 40 calls: 319/320 valid, 2.5 calls/s, p50 3.05s p99 4.94s, fan-out p50 120s, waiting max 1.0`<br>
+> `[tool calls] 32 tasks x 40 calls: 1271/1280 valid, 7.0 calls/s, p50 4.31s p99 7.86s, fan-out p50 169s, waiting max 3.0`<br>
+> `tool calls: 1630/1640 valid; broken JSON 0; fan-outs finished 41/41.`
 
-The verdict is strict: one invalid call fails it. This run had 10 misses in 1,640 calls (99.4% valid), no malformed JSON and no HTTP errors.
-Nearly all misses were at 32 tasks, where Ergo's correct arguments came back as plain text without the tool-call wrapper; a client
-should retry those.
+The report shows three checks. Broken JSON: 0, PASS. Fan-outs finished: all 41, PASS. Right tool and values: 1,630 of 1,640, FAIL,
+because the rule is zero misses. The 10 misses (9 with no tool call, 1 wrong value) were nearly all at 32 tasks, where Ergo's correct
+arguments came back as plain text without the tool-call wrapper. Retry such calls in your app (see [chapter 8](08-use-ergo-from-your-application.md)).
 
 ## Optional: run every step with one command
 
@@ -256,12 +253,15 @@ Use `--dry-run` first to see exactly what it will run.
 
 | Step | What it checks | Reference result (one p6-b200.48xlarge) |
 |---|---|---|
-| `wait` | vLLM is Ready | Ready 2 min 17 s after the weights were on the node |
+| `wait` | vLLM is Ready | Ready, about 2 min 17 s (137 s) from vLLM start to Ready |
 | `smoke` | one question, one correct answer | 2.5 s |
-| `scenarios` | tool calls, speed at 1 to 32 requests at once, prefix cache, accuracy spot checks | S4 5 of 5, S5 pass, S18 5 of 5; 60 / 163 / 411 / 723 output tokens/s at 1 / 4 / 16 / 32 requests |
-| `ladder` | long prompts, 1,000 to 115,000 tokens | first answer token (thinking included) in 3.7 s at 1,000 tokens, 11.2 s at 113,000 |
-| `canary` | the coding agent on 2 bugs | 2 of 2 |
-| `s12` | the coding agent on 24 bugs | first try 19, 18 and 17 of 24 in three runs with the network locked (19, 18 and 18 with one retry); 66, 53 and 113 minutes. On 100 more bugs picked at random: 77 of 100 |
+| `scenarios` | tool calls, speed at 1 to 32 requests at once, prefix cache, accuracy spot checks | first run: S4 5 of 5, S5 pass, S18 5 of 5; 60 / 163 / 411 / 723 output tokens/s at 1 / 4 / 16 / 32 requests |
+| `scenarios`, later run (`--max-num-seqs=32`) | the same scenarios | 62 / 173 / 536 / 883 output tokens/s at 1 / 4 / 16 / 32 streams ([sweep report](../sample-reports/max-num-seqs-sweep-report.html)) |
+| `gate` | five checks: start-up, chat and streaming, reasoning, one tool call, streaming tool call | 5 of 5 pass |
+| `ladder` | long prompts, 1,000 to 115,000 tokens | first run: first answer token (thinking included) in 3.7 s at 1,000 tokens, about 11.2 s at about 113,000 ([report](../sample-reports/long-prompt-latency-report.html)) |
+| `canary` | the coding agent on 2 bugs | first run: 2 of 2 |
+| `canary`, later run (`--max-num-seqs=32`) | the same 2 bugs | 1 of 2 on the first try (a 2-bug test, so this is noise) |
+| `s12` | the coding agent on 24 bugs | run notes, reports not included: first try 19, 18 and 17 of 24 in three runs with the network locked (19, 18 and 18 with one retry); 66, 53 and 113 minutes. On 100 more bugs picked at random: 77 of 100 |
 
 ## Validation
 
@@ -273,7 +273,7 @@ A successful test run ends with these two results:
 
 ## Sample reports
 
-Four reports from the reference configuration are in [`sample-reports/`](../sample-reports/), so that you can compare your own.
+Reports from the reference configuration are in [`sample-reports/`](../sample-reports/), so that you can compare your own.
 **To read a report, download the `.html` file and open it in your browser.** GitHub shows an `.html` file as source code.
 
 | Report | What it shows |
@@ -282,14 +282,17 @@ Four reports from the reference configuration are in [`sample-reports/`](../samp
 | [`long-prompt-latency-report.html`](../sample-reports/long-prompt-latency-report.html) | time to the first answer token for prompts of 1,000 to 115,000 tokens |
 | [`tool-call-test-report.html`](../sample-reports/tool-call-test-report.html) | 1,640 tool calls at 1, 8 and 32 parallel tasks |
 | [`coding-agent-100-bugs-report.html`](../sample-reports/coding-agent-100-bugs-report.html) | the coding agent on 100 bugs: 77 resolved, with time, tokens and result for every bug |
+| [`max-num-seqs-sweep-report.html`](../sample-reports/max-num-seqs-sweep-report.html) | `--max-num-seqs` 16, 32, 64, 128 and 256 compared: tokens per second, time to first token, cost, pick. |
+| [`gate-checks-report.md`](../sample-reports/gate-checks-report.md) | the five gate checks: 5 of 5 pass |
 
 > To download a report, open its page on GitHub and use the **Download raw file** button. From a clone you can also open one
 > directly, for example `open sample-reports/serving-scenarios-report.html` on macOS (`xdg-open` on Linux, `start` on Windows). The
 > reports are single files and load nothing from the internet.
 
-The coding-agent report here is a summary. It leaves out the issue text, the agent's commands and the code changes, because they
-belong to the projects under test, and links each bug to its public sources instead. After your own run, `scripts/coding_agent_report.py`
-builds the full report for you to read locally; add `--summary-only` to build a version like this one that you can share.
+The coding-agent report here is a set of notes in summary form. For four bugs it shows counts, the grade and links to the public sources,
+and it leaves out the issue text, the agent's commands and the patch, because they belong to the projects under test. A short table covers
+the rest. To get the full version, run `scripts/coding_agent_report.py` without `--summary-only` on your own run directory and read it
+locally. Add `--summary-only` when you want a version like this one that you can share.
 
 ## Troubleshooting
 

@@ -34,6 +34,7 @@ PROM_QUERIES = {
     "in_tokens_per_s": "sum(rate(vllm:prompt_tokens_total[5m]))",
     "requests_running": "sum(vllm:num_requests_running)",
     "kv_cache_usage": "max(vllm:kv_cache_usage_perc)",
+    "preemptions_total": "sum(vllm:num_preemptions_total)",   # counter: the rise over a test = requests vLLM had to pause for lack of KV cache
     "vllm_pod_cpu_cores": 'sum(rate(container_cpu_usage_seconds_total{{namespace="{ns}",pod=~"{release}-llm.*",container="server"}}[5m]))',
     "vllm_pod_memory_gib": 'sum(container_memory_working_set_bytes{{namespace="{ns}",pod=~"{release}-llm.*",container="server"}})/1073741824',
     "gpu_node_cpu_cores_all_pods": 'sum(rate(container_cpu_usage_seconds_total{{node="{node}",container!=""}}[5m]))',

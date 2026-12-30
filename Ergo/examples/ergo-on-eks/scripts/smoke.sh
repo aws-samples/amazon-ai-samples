@@ -40,7 +40,7 @@ cat > "$REPORT" <<R
 
 - Time (UTC): $(date -u +%FT%TZ)
 - Cluster: $CLUSTER_NAME ($AWS_REGION), node type $NODE_INSTANCE_TYPE
-- Model id: $MODEL (CPU stand-in; not Ergo)
+- Model id: $MODEL
 - Prompt tokens: $PTOK, completion tokens: $CTOK
 - Total latency, non-streaming: ${TOTAL}s ($TPS completion tokens/s, includes prompt processing)
 - Time to first token, streaming (time to first response byte): ${TTFT}s

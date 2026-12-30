@@ -2,7 +2,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 """
-S9: A2A / high-volume tool-call layer.
+High-volume tool-call test (A2A fan-out).
 
 A synthetic orchestration agent works through a list of small items. Each item needs exactly one tool call with specific
 arguments; the driver checks the call, returns a canned tool result, and gives the next item in the same conversation.
@@ -16,7 +16,7 @@ one fan-out, tokens, and the server's waiting queue if --metrics-url is given.
         --metrics-url http://127.0.0.1:8000/metrics --node-hourly-usd 113.67
 
 Writes reports/s9-<UTC>.json, .md and .html. Stdlib only. The pass rule in the scenario doc has two targets nobody has
-set yet (calls per second, p99), so the verdict here covers only "zero malformed tool calls" and "every fan-out finished".
+set yet (calls per second, p99), so the report shows three checks: broken JSON, fan-outs finished, and right tool and values.
 """
 from __future__ import annotations
 
@@ -213,16 +213,32 @@ def main() -> int:
               "tokens_in": sum(c["in"] for c in calls), "tokens_cached": sum(c["cached"] for c in calls), "tokens_out": sum(c["out"] for c in calls),
               "out_tokens_per_s": sum(c["out"] for c in calls) / wall if wall else 0,
               "waiting_max": max((s[0] for s in samples), default=None), "running_max": max((s[1] for s in samples), default=None),
+              "broken_json": sum(v for k, v in reasons.items() if k.startswith("arguments are not")),
+              "fanouts": len(tasks), "fanouts_finished": sum(1 for t in tasks if not any(c["err"] for c in t["calls"])),
               "first_error": next((c["err"] for c in calls if c["err"]), ""), "invalid_samples": [c["detail"] for c in calls if c.get("detail")][:20]}
         if a.node_hourly_usd and lv["valid"]:
             lv["usd_per_1000_calls"] = a.node_hourly_usd * wall / 3600 / lv["valid"] * 1000
         levels.append(lv)
-        print(f"[S9] {conc} tasks x {a.calls} calls: {lv['valid']}/{lv['calls']} valid, {lv['calls_per_s']:.1f} calls/s, "
+        print(f"[tool calls] {conc} tasks x {a.calls} calls: {lv['valid']}/{lv['calls']} valid, {lv['calls_per_s']:.1f} calls/s, "
               f"p50 {lv['lat_p50']:.2f}s p99 {lv['lat_p99']:.2f}s, fan-out p50 {lv['fanout_p50_s']:.0f}s, waiting max {lv['waiting_max']}", flush=True)
 
     total, invalid = sum(lv["calls"] for lv in levels), sum(lv["invalid"] for lv in levels)
-    verdict = "PASS" if invalid == 0 else "FAIL"
-    R = {"scenario": "S9", "ts": ts, "label": a.label, "config": {k: v for k, v in vars(a).items() if k != "api_key"}, "levels": levels,
+    verdict = "PASS" if invalid == 0 else "FAIL"   # kept in the JSON for older readers; the pages show per-check results
+    broken = sum(lv["broken_json"] for lv in levels)
+    fan_n, fan_ok = sum(lv["fanouts"] for lv in levels), sum(lv["fanouts_finished"] for lv in levels)
+    missed = {}
+    for lv in levels:
+        for k, v in lv["reasons"].items():
+            missed[k] = missed.get(k, 0) + v
+    checks = [("Broken JSON", str(broken), "PASS" if broken == 0 else "FAIL"),
+              ("Fan-outs finished", "all (%d of %d)" % (fan_ok, fan_n) if fan_ok == fan_n else "%d of %d" % (fan_ok, fan_n), "PASS" if fan_ok == fan_n else "FAIL"),
+              ("Right tool and values", f"{total - invalid:,} of {total:,}" + (f" ({invalid} missed: " + ", ".join(f"{v} {k}" for k, v in missed.items()) + ")" if invalid else ""),
+               "PASS" if invalid == 0 else "FAIL")]
+    summary = (f"{total - invalid:,} of {total:,} calls valid ({100 * (total - invalid) / total:.1f}%), {broken} broken JSON, "
+               + ("every fan-out finished" if fan_ok == fan_n else f"{fan_n - fan_ok} of {fan_n} fan-outs did not finish")
+               + ", at " + ", ".join(str(lv["concurrency"]) for lv in levels) + " parallel tasks.")
+    cached = any(lv["tokens_cached"] for lv in levels)
+    R = {"scenario": "S9", "checks": [{"check": c, "result": r, "status": v} for c, r, v in checks], "ts": ts, "label": a.label, "config": {k: v for k, v in vars(a).items() if k != "api_key"}, "levels": levels,
          "total_calls": total, "invalid_calls": invalid, "verdict": verdict,
          "verdict_note": "covers 'zero malformed tool calls' and 'every fan-out finished'; no targets are set yet for calls per second and p99"}
     out = Path(a.out_dir)
@@ -230,41 +246,42 @@ def main() -> int:
     (out / f"s9-{ts}.json").write_text(json.dumps(R, indent=1))
 
     head = ["Tasks at once", "Calls", "Valid", "Calls/s", "Latency p50 / p90 / p99 (s)", f"One fan-out of {a.calls}: median / slowest (s)",
-            "Output tokens/s", "Input tokens (cached)", "Waiting queue, max"] + (["$ per 1,000 calls"] if a.node_hourly_usd else [])
+            "Output tokens/s", "Input tokens (cached)" if cached else "Input tokens", "Waiting queue, max"] + (["$ per 1,000 calls"] if a.node_hourly_usd else [])
     rows = [[lv["concurrency"], lv["calls"], f"{lv['valid']} of {lv['calls']}", f"{lv['calls_per_s']:.1f}",
              f"{lv['lat_p50']:.2f} / {lv['lat_p90']:.2f} / {lv['lat_p99']:.2f}", f"{lv['fanout_p50_s']:.0f} / {lv['fanout_max_s']:.0f}",
-             f"{lv['out_tokens_per_s']:.0f}", f"{lv['tokens_in']:,} ({lv['tokens_cached']:,})",
+             f"{lv['out_tokens_per_s']:.0f}", f"{lv['tokens_in']:,}" + (f" ({lv['tokens_cached']:,})" if cached else ""),
              "not sampled" if lv["waiting_max"] is None else f"{lv['waiting_max']:.0f}"] + ([f"{lv.get('usd_per_1000_calls', 0):.2f}"] if a.node_hourly_usd else [])
             for lv in levels]
-    why = "; ".join(f"{k}: {v}" for lv in levels for k, v in lv["reasons"].items()) or "none"
-    md = [f"# S9 tool-call fan-out: run {ts}", "", f"> {a.label}" if a.label else "", "",
-          f"**Verdict: {verdict}.** {total - invalid} of {total} tool calls were valid. Invalid calls: {why}.", "",
+    md = ["# High-volume tool calls (A2A fan-out)", "", f"> {a.label}" if a.label else "", "", summary, "",
+          "| Check | Result | |", "|---|---|---|"] + [f"| {c} | {r} | {v} |" for c, r, v in checks] + ["",
           f"Each task is one conversation of {a.calls} items; each item needs exactly one tool call out of {len(TOOLS)} tools, checked for tool, JSON, "
-          + "required arguments, ids and allowed values. " + R["verdict_note"].capitalize() + ".", "",
+          + "required arguments, ids and allowed values. " + "No targets are set yet for calls per second and p99.", "",
           "| " + " | ".join(head) + " |", "|" + "---|" * len(head)] + ["| " + " | ".join(str(c) for c in r) + " |" for r in rows] + [
-          "", f"Endpoint `{a.endpoint}`, model `{a.model}`, max_tokens {a.max_tokens} per call, temperature 0."]
+          "", f"Model `{a.model}`, max_tokens {a.max_tokens} per call, temperature 0."]
     (out / f"s9-{ts}.md").write_text("\n".join(md) + "\n")
 
     e = html.escape
     mx = max(lv["calls_per_s"] for lv in levels) or 1
     bars = "".join(f"<tr><td>{lv['concurrency']} tasks</td><td class='bc'><div class='bar' style='width:{70 * lv['calls_per_s'] / mx:.1f}%'></div> {lv['calls_per_s']:.1f} calls/s</td>"
                    + f"<td class='bc'><div class='bar b2' style='width:{70 * lv['lat_p50'] / (max(x['lat_p99'] for x in levels) or 1):.1f}%'></div><div class='bar b3' style='width:{70 * (lv['lat_p99'] - lv['lat_p50']) / (max(x['lat_p99'] for x in levels) or 1):.1f}%'></div> p50 {lv['lat_p50']:.2f} s · p99 {lv['lat_p99']:.2f} s</td></tr>" for lv in levels)
-    page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>S9 tool-call fan-out</title><style>
+    checks_html = "".join(f"<tr><td>{e(c)}</td><td>{e(r)}</td><td class='{v}'>{v}</td></tr>" for c, r, v in checks)
+    page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>High-volume tool calls: {total:,} calls at {e(", ".join(str(lv["concurrency"]) for lv in levels))} parallel tasks</title><style>
 body{{font:14px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;margin:24px auto;max-width:1100px;padding:0 16px;color:#1f2937;background:#f8fafc}}
 h1{{font-size:22px;margin:0 0 4px}} .m{{color:#6b7280;font-size:12.5px}} .card{{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 18px;margin:14px 0}}
 table{{border-collapse:collapse;width:100%}} th,td{{text-align:left;padding:5px 8px;border-bottom:1px solid #f1f5f9;font-size:13px}} th{{color:#6b7280;font-size:12px}}
-.pill{{display:inline-block;padding:2px 12px;border-radius:10px;font-weight:700}} .PASS{{background:#dcfce7;color:#166534}} .FAIL{{background:#fee2e2;color:#991b1b}}
+td.PASS{{background:#dcfce7;color:#166534;font-weight:700}} td.FAIL{{background:#fee2e2;color:#991b1b;font-weight:700}}
 .bc{{white-space:nowrap}} .bar{{display:inline-block;height:12px;border-radius:3px;background:#22c55e;vertical-align:middle}} .bar.b2{{background:#60a5fa;border-radius:3px 0 0 3px}} .bar.b3{{background:#1d4ed8;border-radius:0 3px 3px 0}}
-</style></head><body><h1>S9: high-volume tool calls (A2A fan-out) <span class="pill {verdict}">{verdict}</span></h1>
-<div class="m">{e(a.label)} · run {ts} · endpoint {e(a.endpoint)} · model {e(a.model)}</div>
-<div class="card"><b>{total - invalid} of {total} tool calls were valid.</b> Invalid calls: {e(why)}.<br>
+</style></head><body><h1>High-volume tool calls (A2A fan-out)</h1>
+<div class="m">{e(a.label)} · model {e(a.model)}</div>
+<div class="card"><b>{e(summary)}</b><br>
+<table style="width:auto;margin-top:8px"><tr><th>Check</th><th>Result</th><th></th></tr>{checks_html}</table>
 <span class="m">Each task is one conversation of {a.calls} items. Each item needs exactly one tool call out of {len(TOOLS)} tools; the driver checks the tool, the JSON,
-the required arguments, ids and allowed values, returns a canned result and gives the next item. {e(R['verdict_note'].capitalize())}.</span></div>
+the required arguments, ids and allowed values, returns a canned result and gives the next item. No targets are set yet for calls per second and p99.</span></div>
 <div class="card"><table><tr><th>Load</th><th>Throughput</th><th>Latency per call (light: median, dark: up to p99)</th></tr>{bars}</table></div>
 <div class="card"><table><tr>{''.join(f'<th>{e(h)}</th>' for h in head)}</tr>{''.join('<tr>' + ''.join(f'<td>{e(str(c))}</td>' for c in r) + '</tr>' for r in rows)}</table></div>
 </body></html>"""
     (out / f"s9-{ts}.html").write_text(page)
-    print(f"[S9] verdict {verdict}: {total - invalid}/{total} valid. Reports: {out}/s9-{ts}.md, .html, .json")
+    print(f"tool calls: {total - invalid}/{total} valid; broken JSON {broken}; fan-outs finished {fan_ok}/{fan_n}. Reports: {out}/s9-{ts}.md, .html, .json")
     return 0 if verdict == "PASS" else 1
 
 

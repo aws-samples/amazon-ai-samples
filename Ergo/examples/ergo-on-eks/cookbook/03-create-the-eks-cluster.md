@@ -74,7 +74,7 @@ What matters: the node is `Ready`, the pod is `1/1 Running`, and `smoke.sh` prin
 
 | Piece | Detail |
 |---|---|
-| Cluster | `ergo-slim`, Kubernetes 1.35, in `$AWS_REGION` |
+| Cluster | `ergo-on-eks`, Kubernetes 1.35, in `$AWS_REGION` |
 | Network | a new VPC with public and private subnets and **one NAT gateway**. Nodes sit in private subnets with no public address. |
 | Node group `cpu` | 1 x m7i.xlarge, 40 GB disk. Runs the system pods and the stand-in. |
 | Helm release `ergo` | a llama.cpp server with a small model, and a ClusterIP Service `ergo-llm` |
@@ -127,6 +127,6 @@ The cluster once every chapter is done (the last column is the label):
 | What you see | Likely cause | Fix |
 |---|---|---|
 | `Credentials resolve to account ..., but --account is ...` | wrong profile or wrong id | fix `AWS_PROFILE` or `$A`; nothing was changed |
-| The cluster lands in `us-west-2` | `AWS_REGION` was not exported | delete it with `scripts/teardown.sh --account $A`, export the region, run again |
+| The cluster lands in a region you did not mean | `AWS_REGION` in your shell or `config.env` is a different region | delete it with `scripts/teardown.sh --account $A`, export the region, run again |
 | Nodes never join | the account blocks internet-gateway traffic and the nodes were moved to public subnets | keep `privateNetworking: true` and the NAT gateway as shipped |
 | `eksctl` fails half-way | a CloudFormation stack failed | read the stack's events in the console, then `scripts/teardown.sh --account $A` and retry |

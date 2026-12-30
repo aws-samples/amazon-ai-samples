@@ -13,7 +13,9 @@ spec:
     matchLabels: { app: {{ .Release.Name }}-llm }
   template:
     metadata:
-      labels: { app: {{ .Release.Name }}-llm }
+      labels:
+        app: {{ .Release.Name }}-llm
+        llm-d.ai/model: {{ .Values.modelName | quote }}
     spec:
       {{- with .Values.weights.s3.serviceAccountName }}
       serviceAccountName: {{ . }}
@@ -34,7 +36,11 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: {{ toJson .Values.command }}
-          args: {{ toJson .Values.args }}
+          {{- $args := .Values.args }}
+          {{- with .Values.vllm.maxNumSeqs }}
+          {{- $args = append $args (printf "--max-num-seqs=%v" .) }}
+          {{- end }}
+          args: {{ toJson $args }}
           env:
             - { name: MODEL_NAME, value: {{ .Values.modelName | quote }} }
             {{- with .Values.env }}
@@ -42,6 +48,16 @@ spec:
             {{- end }}
           ports:
             - { name: http, containerPort: {{ .Values.containerPort }} }
+          # Startup: the model loads in 2 to 6 minutes once the weights are on the node; the 30-minute allowance covers a slow start; liveness only starts once this passes.
+          startupProbe:
+            httpGet: { path: {{ .Values.healthPath }}, port: http }
+            periodSeconds: 10
+            failureThreshold: {{ .Values.startupFailureThreshold | default 180 }}
+          # Liveness: restart the pod if the server stops answering for 3 minutes.
+          livenessProbe:
+            httpGet: { path: {{ .Values.healthPath }}, port: http }
+            periodSeconds: 30
+            failureThreshold: 6
           readinessProbe:
             httpGet: { path: {{ .Values.healthPath }}, port: http }
             periodSeconds: 5

@@ -9,6 +9,8 @@ Nothing left billing, and the evidence of your run saved.
 - About 30 minutes, almost all of it waiting: the node groups take 3 to 4 minutes each to delete and the cluster about 15.
 - Nothing new is billed. The hourly charges stop as each piece is deleted.
 
+If you created your cluster under a different name, set `CLUSTER_NAME` to that name before you run the clean-up commands.
+
 ## Step 1: Save what you want to keep
 
 EKS scales the GPU node to 0 forty minutes before the block ends. Take these first; you cannot get them later.
@@ -54,7 +56,7 @@ First delete the S3 gateway endpoint from chapter 5. It was created outside eksc
 know about it, and a VPC that still has an endpoint may refuse to delete:
 
 ```bash
-VPC=$(aws eks describe-cluster --name ergo-slim --query cluster.resourcesVpcConfig.vpcId --output text)
+VPC=$(aws eks describe-cluster --name ergo-on-eks --query cluster.resourcesVpcConfig.vpcId --output text)
 EP=$(aws ec2 describe-vpc-endpoints --filters Name=vpc-id,Values=$VPC Name=service-name,Values=com.amazonaws.$AWS_REGION.s3 \
      --query 'VpcEndpoints[].VpcEndpointId' --output text)
 [ -n "$EP" ] && aws ec2 delete-vpc-endpoints --vpc-endpoint-ids $EP
@@ -68,15 +70,15 @@ scripts/teardown.sh --account $A                  # the cluster, its VPC and its
 
 **Expected output** (the last lines of `teardown.sh`):
 
-> `No NAT gateway or Elastic IP tagged for ergo-slim remains.`<br>
-> `Leftover check (CloudFormation stacks named eksctl-ergo-slim-*):`<br>
+> `No NAT gateway or Elastic IP tagged for ergo-on-eks remains.`<br>
+> `Leftover check (CloudFormation stacks named eksctl-ergo-on-eks-*):`<br>
 > `None. Teardown complete.`
 
-You can also look yourself. The first command must not list `ergo-slim`. The second lists every NAT gateway in the Region, so any
+You can also look yourself. The first command must not list `ergo-on-eks`. The second lists every NAT gateway in the Region, so any
 that it prints must belong to your other workloads:
 
 ```bash
-eksctl get cluster --region $AWS_REGION                                                      # ergo-slim is gone
+eksctl get cluster --region $AWS_REGION                                                      # ergo-on-eks is gone
 aws ec2 describe-nat-gateways --region $AWS_REGION --query "NatGateways[?State!='deleted'].[NatGatewayId,State]" --output text
 ```
 

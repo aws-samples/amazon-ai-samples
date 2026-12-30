@@ -45,3 +45,5 @@ resources:
 nodeSelector: { workload: cpu-standin }
 tolerations: []
 env: []
+vllm:
+  maxNumSeqs: ""                       # vLLM only: when set, adds --max-num-seqs=N to args. Empty = flag omitted (vLLM default). Sweep: --set vllm.maxNumSeqs=N

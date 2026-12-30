@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-# Observability add-on for the slim-demo cluster. Rendered by scripts/observability.sh with envsubst (variables from config.env).
+# Observability add-on for the cluster. Rendered by scripts/observability.sh with envsubst (variables from config.env).
 # One small node group for Kubecost, Prometheus, Grafana, the OpenTelemetry collector and Jaeger, so they do not compete with
 # the stand-in, the sandbox tasks or the GPU pod, and so they outlive the GPU Capacity Block.
 # Tainted: only pods that tolerate `observability` land here. Remove with: scripts/observability.sh down

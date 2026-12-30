@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: MIT-0
 # NVIDIA DCGM exporter on the GPU node: utilisation, memory, power and temperature per GPU, as Prometheus metrics on :9400.
 # Scraped by the OpenTelemetry collector. It requests no GPU, so it does not take one away from vLLM.
-# Security note: this pod runs as root so that it can read the kubelet pod-resources socket (read-only, the only host
-# path). Every Linux capability is dropped, privilege escalation is off and no service account token is mounted.
+# Security note: NVIDIA's chart runs this exporter as root by default, and this manifest keeps root. Every Linux
+# capability is dropped, privilege escalation is off, no service account token is mounted and the kubelet pod-resources
+# path (the only host path) is mounted read-only. NVIDIA's values.yaml also documents a non-root variant (runAsNonRoot,
+# runAsUser 1000, no SYS_ADMIN, NVIDIA_MIG_MONITOR_DEVICES empty). It was not tested here.
 # NVIDIA's default manifest adds the SYS_ADMIN capability, which only the profiling metrics (DCGM_FI_PROF_*) need.
 # The dashboard uses none of them, so it is left out here, and NVIDIA_MIG_MONITOR_DEVICES is set to "" as NVIDIA
 # advises when SYS_ADMIN is removed.

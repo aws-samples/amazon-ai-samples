@@ -109,7 +109,7 @@ Kubecost ───────────────────────�
 
 | Source | What it gives | Notes |
 |---|---|---|
-| vLLM `/metrics` | time to first token, gap between tokens, queue, prefill and decode time, token counts, cache hits | |
+| vLLM `/metrics` | time to first token, gap between tokens, queue, prefill and decode time, token counts, cache hits | The collector adds `service`, `release` and `namespace` labels to every vLLM series. |
 | NVIDIA DCGM exporter | utilisation, memory, power and temperature per GPU | needs a GPU node |
 | Kubecost | node cost split by namespace and pod | its totals cover only the hours since it was installed |
 | vLLM traces | one trace per request (span `llm_request`) with time in queue, time to first token, prefill and decode time, and token counts | on by default in the values file. In Jaeger choose the service `ergo-vllm` |

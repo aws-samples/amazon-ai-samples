@@ -65,7 +65,7 @@ right now; look again later.
 Run this to list the Availability Zones your cluster covers. It prints the zone names on one line:
 
 ```bash
-aws ec2 describe-subnets --filters "Name=tag:Name,Values=eksctl-ergo-slim-cluster/SubnetPrivate*" \
+aws ec2 describe-subnets --filters "Name=tag:Name,Values=eksctl-ergo-on-eks-cluster/SubnetPrivate*" \
   --query 'Subnets[].AvailabilityZone' --output text
 ```
 
@@ -195,7 +195,7 @@ scripts/gpu-nodegroup.sh prep-check --account $A      # lists the weights, reads
 **Example output** (shortened):
 
 > `pod/ergo-gpu-weights-check condition met`<br>
-> `arn:aws:sts::<account-id>:assumed-role/ergo-slim-ergo-weights-read/eks-ergo-slim-ergo-gpu-w-...`<br>
+> `arn:aws:sts::<account-id>:assumed-role/ergo-on-eks-ergo-weights-read/eks-ergo-on-eks-ergo-gpu-w-...`<br>
 > `Total Objects: 76`<br>
 > `   Total Size: 626100480344`<br>
 > `{`<br>

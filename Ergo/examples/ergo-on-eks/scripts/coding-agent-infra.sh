@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-# Add (up) or remove (down) the S12 coding-agent pieces on the slim-demo cluster:
+# Add (up) or remove (down) the S12 coding-agent pieces on the cluster:
 #   the sandbox node group, the EKS Pod Identity agent add-on and the test namespace.
 # Usage: scripts/coding-agent-infra.sh up|down|dry-run --account <12-digit-id> [--profile <name>]   (ASSUME_YES=1 skips the prompt)
 # Costs: the sandbox node (default 1 x m7i.2xlarge) bills while it exists.

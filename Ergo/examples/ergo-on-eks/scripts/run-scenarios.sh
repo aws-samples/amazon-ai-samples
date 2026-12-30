@@ -10,8 +10,8 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 need python3
 
-# Cost opt-in: expensive scenarios are skipped unless you pass --include-expensive or --run S7,S11 (--yes skips the confirm on a real target).
-USAGE="run-scenarios.sh [--list] [--include-expensive] [--run S7,S11] [--yes] [--repeats N] [--compare old.json new.json] [--node-hourly-usd X] [--endpoint URL] [--no-k8s] [--local-port N] [bench/scenarios.py flags: --model ID --concurrency 1,2,4,8 --ctx-tokens 150,900,3300 ...]"
+# Cost opt-in: expensive scenarios run only if you pass --include-expensive or --run S7 (--yes skips the confirm on a real target).
+USAGE="run-scenarios.sh [--list] [--include-expensive] [--run S7] [--yes] [--repeats N] [--compare old.json new.json] [--node-hourly-usd X] [--endpoint URL] [--no-k8s] [--local-port N] [bench/scenarios.py flags: --model ID --concurrency 1,2,4,8 --ctx-tokens 150,900,3300 ...]"
 ENDPOINT="${ENDPOINT:-}"; LOCAL_PORT="${LOCAL_PORT:-18081}"; K8S=1; ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in

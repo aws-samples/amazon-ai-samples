@@ -1,10 +1,10 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 # Kubecost (cost-analyzer chart 2.8.7; 2.9.x is only a stepping stone to v3) with its bundled Prometheus, on the observability node.
-# Storage is emptyDir: the cluster has no EBS CSI driver, and this is a demo. Cost history is lost if a pod restarts.
+# Storage is emptyDir: the cluster has no EBS CSI driver, and this is a sample setup, not for production. Cost history is lost if a pod restarts.
 # No ingress and no LoadBalancer: the UI has no login, so it is reached with `kubectl port-forward` on localhost only.
 global:
-  clusterId: ergo-slim
+  clusterId: ergo-on-eks
   grafana: { enabled: false, proxy: false }      # Grafana is installed separately (observability/grafana-values.yaml)
 nodeSelector: { workload: observability }
 tolerations: [ { key: observability, operator: Exists, effect: NoSchedule } ]
@@ -14,7 +14,7 @@ ingress: { enabled: false }
 networkCosts: { enabled: false }
 forecasting: { enabled: false }
 kubecostProductConfigs:
-  clusterName: ergo-slim
+  clusterName: ergo-on-eks
   # Kubecost prices nodes from public on-demand rates. The GPU node is a prepaid Capacity Block at $113.67/h, so use
   # custom rates that add up to that for p6-b200.48xlarge (192 vCPU, 2,048 GiB, 8 GPUs) and stay close to on-demand
   # for the m7i nodes: 192 x 0.0336 + 2048 x 0.0042 + 8 x 12.33 = 113.69 $/h.
@@ -36,13 +36,25 @@ prometheus:
   server:
     nodeSelector: { workload: observability }
     tolerations: [ { key: observability, operator: Exists, effect: NoSchedule } ]
-    global: { external_labels: { cluster_id: ergo-slim } }
+    global: { external_labels: { cluster_id: ergo-on-eks } }
     persistentVolume: { enabled: false }
     retention: 15d
     extraArgs:
       query.max-concurrency: 10      # the chart default of 1 makes a 29-panel Grafana dashboard crawl
       query.max-samples: 100000000
     resources: { requests: { cpu: 200m, memory: 1Gi }, limits: { memory: 4Gi } }
+  # Alert rule (shown in Prometheus and Grafana as firing; nobody is paged unless you also install Alertmanager):
+  # the GPU node reports metrics (DCGM exporter is up) but vLLM has not reported for 60 minutes. Our start took 2 to 6 minutes once the weights were on the node.
+  serverFiles:
+    alerting_rules.yml:
+      groups:
+        - name: ergo
+          rules:
+            - alert: VllmNotReady
+              expr: count(DCGM_FI_DEV_GPU_TEMP_CELSIUS) > 0 unless count(vllm:num_requests_running) > 0
+              for: 60m
+              labels: { severity: page }
+              annotations: { summary: "The GPU node is up but vLLM has not been serving for 60 minutes. Run scripts/gpu-nodegroup.sh status, then kubectl -n ergo-demo logs deploy/ergo-gpu-llm." }
   # Setting extraScrapeConfigs replaces the chart's default list, so Kubecost's own jobs are repeated here.
   # vLLM and GPU metrics arrive through the OpenTelemetry collector.
   extraScrapeConfigs: |

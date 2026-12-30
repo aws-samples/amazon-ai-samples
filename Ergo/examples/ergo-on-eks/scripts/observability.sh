@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
-# Observability for the slim-demo cluster: tokens, latency, traces, GPU use and cost.
+# Observability for the cluster: tokens, latency, traces, GPU use and cost.
 #   up      create the small `obs` node group (if missing) and install: OpenTelemetry collector (ADOT), Jaeger,
 #           NVIDIA DCGM exporter, Kubecost with its Prometheus, and Grafana with the "Ergo on EKS" dashboard
 #   status  show the pods and whether metrics and traces are arriving
@@ -35,6 +35,8 @@ render() {
   # shellcheck disable=SC2016
   envsubst '${CLUSTER_NAME} ${AWS_REGION} ${K8S_VERSION} ${OBS_INSTANCE_TYPE}' \
     < "$ROOT/infra/eksctl-observability.yaml" > "$ROOT/.rendered/observability-cluster.yaml"
+  envsubst '${GPU_RELEASE} ${NAMESPACE}' \
+    < "$ROOT/observability/otel-collector.yaml" > "$ROOT/.rendered/otel-collector.yaml"
 }
 
 up() {
@@ -43,7 +45,7 @@ up() {
     eksctl create nodegroup -f "$ROOT/.rendered/observability-cluster.yaml" --include obs
   fi
   kubectl get namespace "$NS" >/dev/null 2>&1 || kubectl create namespace "$NS"
-  kubectl apply -f "$ROOT/observability/jaeger.yaml" -f "$ROOT/observability/otel-collector.yaml" -f "$ROOT/observability/dcgm-exporter.yaml"
+  kubectl apply -f "$ROOT/observability/jaeger.yaml" -f "$ROOT/.rendered/otel-collector.yaml" -f "$ROOT/observability/dcgm-exporter.yaml"
   kubectl -n "$NS" create configmap ergo-dashboards --from-file="$ROOT/observability/dashboards" --dry-run=client -o yaml | kubectl apply -f -
   helm repo add kubecost https://kubecost.github.io/cost-analyzer/ >/dev/null 2>&1 || true
   helm repo add grafana https://grafana.github.io/helm-charts >/dev/null 2>&1 || true
