@@ -1,0 +1,7 @@
+# prepared data and run outputs stay local
+prepared/
+runs/
+__pycache__/
+.pytest_cache/
+.venv/
+.rendered/
